@@ -217,3 +217,6 @@ void scheduleParkedRescue();
 
 // restore/Start.cpp
 void cancelRestoreStart();
+
+// canvas/Arrows.cpp
+bool canvasNavigate(const std::string& direction);
