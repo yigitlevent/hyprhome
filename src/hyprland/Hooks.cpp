@@ -22,6 +22,7 @@ static CFunctionHook* g_pBeginDragTargetHook       = nullptr;
 static CFunctionHook* g_pVisibleOnMonitorHook      = nullptr;
 static CFunctionHook* g_pWindowAtHook              = nullptr;
 static CFunctionHook* g_pX11ConfigureHook          = nullptr;
+static CFunctionHook* g_pWarpCursorHook            = nullptr;
 static CFunctionHook* g_pX11ConfigureRequestHook   = nullptr;
 static CFunctionHook* g_pX11ClientMessageHook      = nullptr;
 
@@ -62,6 +63,7 @@ bool ensureScrollOverviewHooks() {
     success      = success && g_pVisibleOnMonitorHook->hook();
     success      = success && g_pWindowAtHook->hook();
     success      = success && g_pX11ConfigureHook->hook();
+    success      = success && g_pWarpCursorHook->hook();
     success      = success && g_pX11ConfigureRequestHook->hook();
 
     if (!success) {
@@ -77,6 +79,8 @@ bool ensureScrollOverviewHooks() {
 void disableScrollOverviewHooks() {
     if (g_pX11ConfigureRequestHook)
         g_pX11ConfigureRequestHook->unhook();
+    if (g_pWarpCursorHook)
+        g_pWarpCursorHook->unhook();
     if (g_pX11ConfigureHook)
         g_pX11ConfigureHook->unhook();
     if (g_pBeginDragTargetHook)
@@ -302,6 +306,19 @@ static void hkX11Configure(void* thisptr, const CBox& box) {
     rc<origX11Configure>(g_pX11ConfigureHook->m_original)(thisptr, canvasX11Configure(thisptr, box));
 }
 
+// Focusing a window moves the pointer to it, and gives the monitor there the
+// focus even with that turned off. A canvas window is often seen on another
+// monitor than the one its position is on.
+typedef void (*origWarpCursor)(void*, bool);
+static void hkWarpCursor(void* thisptr, bool force) {
+    const auto WINDOW = sc<Desktop::View::CWindow*>(thisptr)->m_self.lock();
+    for (const auto& overview : scrollOverviews()) {
+        if (const auto* CANVAS = canvasOf(overview); CANVAS && !CANVAS->isClosing() && CANVAS->shouldShowOverviewWindow(WINDOW))
+            return;
+    }
+    rc<origWarpCursor>(g_pWarpCursorHook->m_original)(thisptr, force);
+}
+
 typedef void (*origX11ConfigureRequest)(void*, const CBox&);
 static void hkX11ConfigureRequest(void* thisptr, const CBox& box) {
     rc<origX11ConfigureRequest>(g_pX11ConfigureRequestHook->m_original)(thisptr, canvasX11Request(thisptr, box));
@@ -446,6 +463,7 @@ void createHooks() {
     g_pWindowAtHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("windowAt", {"CViewHitTester::windowAt("}), rc<void*>(hkWindowAt));
 
     g_pX11ConfigureHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("configure", {"CXWaylandSurface::configure("}), rc<void*>(hkX11Configure));
+    g_pWarpCursorHook   = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("warpCursor", {"CWindow::warpCursor("}), rc<void*>(hkWarpCursor));
     g_pX11ConfigureRequestHook =
         HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("onConfigureRequest", {"CWindow::onConfigureRequest("}), rc<void*>(hkX11ConfigureRequest));
 

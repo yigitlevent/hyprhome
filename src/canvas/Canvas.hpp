@@ -102,7 +102,7 @@ class CScrollOverview : public IOverview {
     bool                          canvasPopupFading() const;
     // X11 windows: where this canvas draws a window (global logical), and
     // making this canvas the one an X11 window reports its position from.
-    CBox        canvasDrawnGlobalBox(const PHLWINDOW& window) const;
+    CBox        canvasDrawnGlobalBox(const PHLWINDOW& window, bool atGoal = false) const; // atGoal: once the camera has arrived
     static bool canvasWindowOnScreen(const PHLWINDOW& window);
     // Make a window this canvas's selection and focus it, camera untouched.
     void canvasAdoptFocus(const PHLWINDOW& window);
@@ -191,7 +191,7 @@ class CScrollOverview : public IOverview {
     PHLWINDOW  windowAtOverviewPoint(const Vector2D& point) const;
     PHLWINDOW  windowAtOverviewCursor();
     void       viewWorkspaceOf(const PHLWINDOW& window);
-    CBox       canvasDesktopWindowBox(const PHLWINDOW& window) const;
+    CBox       canvasDesktopWindowBox(const PHLWINDOW& window, bool atGoal = false) const;
     PHLWINDOW  canvasDesktopWindowAtPoint(const Vector2D& point, CBox* renderedBox = nullptr, Vector2D* surfaceLocal = nullptr) const;
     void       zoomCanvasAt(const Vector2D& point, float requestedZoom, bool animate = false);
     bool       manageCanvasWindow(PHLWINDOW window, bool placeNew);

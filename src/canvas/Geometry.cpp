@@ -126,14 +126,15 @@ PHLWINDOW CScrollOverview::windowAtOverviewCursor() {
     return windowAtOverviewPoint(lastMousePosLocal);
 }
 
-CBox CScrollOverview::canvasDesktopWindowBox(const PHLWINDOW& window) const {
+CBox CScrollOverview::canvasDesktopWindowBox(const PHLWINDOW& window, bool atGoal) const {
     const auto MONITOR = pMonitor.lock();
     if (MONITOR && canvasScreenFixedWindow(window))
         return getOverviewGlobalBox(window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT), MONITOR, 1.F, Vector2D{}, false);
     if (!MONITOR || !shouldShowOverviewWindow(window))
         return {};
 
-    return getOverviewGlobalBox(window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT), MONITOR, scale->value(), viewOffset->value(), false);
+    return getOverviewGlobalBox(window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT), MONITOR, atGoal ? scale->goal() : scale->value(),
+                                atGoal ? viewOffset->goal() : viewOffset->value(), false);
 }
 
 CBox CScrollOverview::canvasWorldToScreen(const CBox& world) const {
@@ -159,8 +160,8 @@ std::optional<CBox> CScrollOverview::canvasScreenToWorld(const CBox& screenGloba
     return CBox{MONITOR->m_position + HALF + CAMERA + (P0 - HALF) / ZOOM, screenGlobal.size() / ZOOM};
 }
 
-// Whether (nearly) all of a window is on the screens as the canvases draw it
-// now, one screen or across several.
+// Whether (nearly) all of a window is on the screens, one or across several,
+// once the canvases have moved to where they are going.
 bool CScrollOverview::canvasWindowOnScreen(const PHLWINDOW& window) {
     double visible = 0.0, area = 0.0;
     for (const auto& overview : scrollOverviews()) {
@@ -168,7 +169,7 @@ bool CScrollOverview::canvasWindowOnScreen(const PHLWINDOW& window) {
         const auto  MONITOR = CANVAS ? CANVAS->canvasMonitor() : nullptr;
         if (!MONITOR)
             continue;
-        const auto BOX = CANVAS->canvasDrawnGlobalBox(window);
+        const auto BOX = CANVAS->canvasDrawnGlobalBox(window, true);
         if (BOX.empty())
             continue;
         area            = std::max(area, BOX.width * BOX.height);
@@ -178,11 +179,11 @@ bool CScrollOverview::canvasWindowOnScreen(const PHLWINDOW& window) {
     return area > 0.0 && visible >= area * 0.9;
 }
 
-CBox CScrollOverview::canvasDrawnGlobalBox(const PHLWINDOW& window) const {
+CBox CScrollOverview::canvasDrawnGlobalBox(const PHLWINDOW& window, bool atGoal) const {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || closing)
         return {};
-    const auto BOX = canvasDesktopWindowBox(window);
+    const auto BOX = canvasDesktopWindowBox(window, atGoal);
     if (BOX.empty())
         return {};
     const double SCALE = std::max(0.01, sc<double>(MONITOR->m_scale));
