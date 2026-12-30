@@ -10,11 +10,11 @@ VERSION_SCRIPT = scripts/generate-plugin-version.sh
 OUT ?= spatialoverview.so
 OBJDIR = .build/obj
 
-SOURCES = main.cpp BarrelShader.cpp Config.cpp DropIndicator.cpp Experiments.cpp Hud.cpp Icons.cpp Memory.cpp Navigator.cpp OverviewGesture.cpp OverviewManager.cpp \
-          OverviewPassElement.cpp OverviewRender.cpp Popups.cpp Cursor.cpp Tuning.cpp Window.cpp scrollOverview.cpp
-OBJECTS = $(SOURCES:%.cpp=$(OBJDIR)/%.o)
+SOURCES = $(shell find src -name '*.cpp')
+OBJECTS = $(SOURCES:src/%.cpp=$(OBJDIR)/%.o)
+HEADERS = $(shell find src -name '*.hpp')
 PKGS    = pixman-1 libdrm hyprland pangocairo libinput libudev wayland-server xkbcommon '$(LUA_PKG) >= 5.4'
-CXXFLAGS_ALL = -fPIC $(EXTRA_FLAGS) -I.build -g -std=c++2b -Wno-narrowing `pkg-config --cflags $(PKGS)`
+CXXFLAGS_ALL = -fPIC $(EXTRA_FLAGS) -I.build -Isrc -g -std=c++2b -Wno-narrowing `pkg-config --cflags $(PKGS)`
 
 ifeq ($(CXX),g++)
     EXTRA_FLAGS += -fno-gnu-unique
@@ -28,10 +28,10 @@ all: $(OBJECTS)
 	mv -f $(OUT).next $(OUT)
 
 # The lens shader is compiled into the plugin (#embed in BarrelShader.cpp).
-$(OBJDIR)/BarrelShader.o: shaders/barrel.frag
+$(OBJDIR)/BarrelShader.o: src/shaders/barrel.frag
 
-$(OBJDIR)/%.o: %.cpp $(VERSION_HEADER) $(wildcard *.hpp)
-	@mkdir -p $(OBJDIR)
+$(OBJDIR)/%.o: src/%.cpp $(VERSION_HEADER) $(HEADERS)
+	@mkdir -p $(dir $@)
 	$(CXX) -c $(CXXFLAGS_ALL) $< -o $@
 
 $(VERSION_HEADER): FORCE $(VERSION_SCRIPT)
@@ -41,7 +41,7 @@ FORCE:
 
 # A scripted virtual mouse for the nested tests (tests/tools/vpointer.c).
 VPOINTER = .build/vpointer
-VPOINTER_PROTOCOL = tests/tools/wlr-virtual-pointer-unstable-v1.xml
+VPOINTER_PROTOCOLS = wlr-virtual-pointer-unstable-v1 virtual-keyboard-unstable-v1
 
 X11MENU = .build/x11-menu
 X11GAME = .build/x11-game
@@ -56,11 +56,13 @@ $(X11GAME): tests/tools/x11-game.c
 	@mkdir -p .build
 	$(CC) -O2 $< -lX11 -lXrandr -o $@
 
-$(VPOINTER): tests/tools/vpointer.c $(VPOINTER_PROTOCOL)
+$(VPOINTER): tests/tools/vpointer.c $(VPOINTER_PROTOCOLS:%=tests/tools/%.xml)
 	@mkdir -p .build/vpointer-gen
-	wayland-scanner client-header $(VPOINTER_PROTOCOL) .build/vpointer-gen/wlr-virtual-pointer-unstable-v1-client-protocol.h
-	wayland-scanner private-code $(VPOINTER_PROTOCOL) .build/vpointer-gen/wlr-virtual-pointer-unstable-v1-protocol.c
-	$(CC) -O2 -I.build/vpointer-gen $< .build/vpointer-gen/wlr-virtual-pointer-unstable-v1-protocol.c -lwayland-client -lm -o $@
+	for p in $(VPOINTER_PROTOCOLS); do \
+	    wayland-scanner client-header tests/tools/$$p.xml .build/vpointer-gen/$$p-client-protocol.h && \
+	    wayland-scanner private-code tests/tools/$$p.xml .build/vpointer-gen/$$p-protocol.c || exit 1; \
+	done
+	$(CC) -O2 -I.build/vpointer-gen $< $(VPOINTER_PROTOCOLS:%=.build/vpointer-gen/%-protocol.c) -lwayland-client -lxkbcommon -lm -o $@
 
 # Helper that install-live.sh loads to unload the running build safely.
 SAFE_UNLOAD = .build/safe-unload.so

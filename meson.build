@@ -18,8 +18,7 @@ add_project_arguments(
   ],
   language: 'cpp')
 
-# The plugin is the top-level sources only (scripts/ and tests/ hold separate tools).
-globber = run_command('find', '.', '-maxdepth', '1', '-name', '*.cpp', check: true)
+globber = run_command('find', 'src', '-name', '*.cpp', check: true)
 src = globber.stdout().strip().split('\n')
 
 version_header = custom_target(
@@ -37,7 +36,7 @@ version_header = custom_target(
 hyprland = dependency('hyprland')
 
 shared_module(meson.project_name(), src + [version_header],
-  include_directories: include_directories('.'),
+  include_directories: include_directories('src'),
   dependencies: [
     dependency('hyprland'),
     dependency('hyprgraphics'),

@@ -7,8 +7,7 @@ project(spatialoverview
 
 set(CMAKE_CXX_STANDARD 23)
 
-# The plugin is the top-level sources only (scripts/ and tests/ hold separate tools).
-file(GLOB SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+file(GLOB_RECURSE SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
 add_library(spatialoverview SHARED ${SRC})
 
@@ -21,7 +20,7 @@ add_custom_target(spatialoverview-version ALL
     VERBATIM
 )
 add_dependencies(spatialoverview spatialoverview-version)
-target_include_directories(spatialoverview PRIVATE "${VERSION_HEADER_DIR}")
+target_include_directories(spatialoverview PRIVATE src "${VERSION_HEADER_DIR}")
 
 find_package(PkgConfig REQUIRED)
 pkg_search_module(lua REQUIRED IMPORTED_TARGET "lua5.4>=5.4" "lua>=5.4")
