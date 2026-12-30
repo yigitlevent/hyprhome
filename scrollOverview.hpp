@@ -84,6 +84,7 @@ class CScrollOverview : public IOverview {
     void         finishSwitcher(bool cancel = false);
     bool         cycleAltTab(int direction);
     void         noteCanvasLayoutChanged();
+    void         noteWindowMovedHere(const PHLWINDOW& window); // null: one moved elsewhere
     Vector2D     restingCameraOffset() const;
     void         warpCameraOffset(const Vector2D& offset);
     bool         followCanvasWindow(PHLWINDOW window, bool syncFocus, bool animate = true);
@@ -103,6 +104,10 @@ class CScrollOverview : public IOverview {
     std::optional<CBox> canvasScreenToWorld(const CBox& screenGlobal, bool atGoal = false) const;
     CBox                canvasWorldToScreen(const CBox& world) const;
     bool                canvasDrawsWindow(const PHLWINDOW& window) const;
+    // Shadows the free function on purpose: everything a canvas does with "its"
+    // windows (draw, hit, map, place, search) goes through this one check.
+    bool                shouldShowOverviewWindow(const PHLWINDOW& window) const;
+    CScrollOverview*    otherCanvasOf(const PHLWINDOW& window) const;
     static const CScrollOverview* canvasFrameOwner(const PHLWINDOW& window);
     bool                canvasPopupFading() const;
     // X11 windows: where this canvas draws a window (global logical), and
@@ -219,6 +224,7 @@ class CScrollOverview : public IOverview {
     PHLWINDOW    canvasDesktopWindowAtPoint(const Vector2D& point, CBox* renderedBox = nullptr, Vector2D* surfaceLocal = nullptr) const;
     void         zoomCanvasAt(const Vector2D& point, float requestedZoom, bool animate = false);
     bool         manageCanvasWindow(PHLWINDOW window, bool placeNew);
+    void         adoptStrayWindows();
     void         ensureCanvasKeyboardFocus(PHLWINDOW window = {});
     void         seedCanvasWindows();
     void         forwardCanvasPointerMotion(uint32_t timeMs = 0);

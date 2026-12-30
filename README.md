@@ -247,7 +247,7 @@ color.
 
 For scripts and bindings, `hl.plugin.spatialoverview.canvas(...)` takes
 `search [text]`, `tune`, `fill`, `pin`, `go <place>|next|prev|back`,
-`send <place> [stay]`, `switch next|prev`, `fit`, `summon`, `zoom in|out`,
+`send <place> [stay]`, `rehome <address> <workspace>` (for scripts: moves a window to another workspace for good), `switch next|prev`, `fit`, `summon`, `zoom in|out`,
 `pan <dir>`, `nudge <dir>`, `undo`, `redo`, `arrange`, `frame`, `land`, `back`,
 `noop` (for keys that do nothing on the canvas) and `refresh`.
 `hyprctl spatialoverview` prints the canvases' state as JSON.

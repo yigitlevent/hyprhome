@@ -157,8 +157,12 @@ static bool canvasFullscreenWindow(const PHLWINDOW& window) {
 // Canvas windows are real windows at real coordinates, so they can lie over a
 // screen that has no canvas. They don't belong there: not drawn, not clickable.
 bool canvasWindowBleedsOnto(const PHLWINDOW& window, const PHLMONITOR& monitor) {
-    return window && monitor && !scrollOverviews().empty() && !g_canvasRestoring && !scrollOverviewForMonitor(monitor) &&
-        g_canvasNativeLayout.contains(window->metadata().stableID()) && !canvasFullscreenWindow(window) && !windowIsPinned(window);
+    if (!window || !monitor || scrollOverviews().empty() || g_canvasRestoring || scrollOverviewForMonitor(monitor))
+        return false;
+    // Never hide a window on its own screen, whatever the canvas remembers.
+    const auto OWN = window->m_monitor.lock();
+    return OWN && OWN != monitor && scrollOverviewForMonitor(OWN) && g_canvasNativeLayout.contains(window->metadata().stableID()) && !canvasFullscreenWindow(window) &&
+        !windowIsPinned(window);
 }
 // A window dragged off the canvas onto a screen without one. Hyprland moves it
 // from there; the canvas still sees the button and ends the drag.
@@ -235,6 +239,28 @@ static void moveCanvasWindowToWorkspace(const PHLWINDOW& w, const PHLWORKSPACE& 
     if (w && valid(ws) && w->m_workspace != ws)
         Desktop::globalWindowController()->moveWindowToWorkspace(w, ws);
     attachCanvasLayoutTarget(w);
+}
+
+// A screen shows its own workspaces only. Given another screen's, Hyprland shows
+// it on both, and the windows of the one that was there are gone from sight.
+static void showWorkspaceOn(const PHLMONITOR& monitor, const PHLWORKSPACE& workspace) {
+    if (monitor && valid(workspace) && workspace->m_monitor == monitor)
+        monitor->changeWorkspace(workspace, false, true, true);
+}
+
+// Give a canvas window to another workspace for good, at the same place on the
+// canvas: that is where it goes when the canvas closes.
+static void moveCanvasWindowHome(const PHLWINDOW& window, const PHLWORKSPACE& workspace) {
+    if (!validMapped(window) || !window->layoutTarget() || !valid(workspace) || Fullscreen::controller()->isFullscreen(window))
+        return;
+    const auto KEEP = window->layoutTarget()->position();
+    moveCanvasWindowToWorkspace(window, workspace);
+    if (const auto TARGET = window->layoutTarget()) {
+        TARGET->setPositionGlobal(KEEP);
+        TARGET->warpPositionSize();
+    }
+    if (const auto SAVED = g_canvasNativeLayout.find(window->metadata().stableID()); SAVED != g_canvasNativeLayout.end())
+        SAVED->second.workspace = window->m_workspace;
 }
 
 static void finishCanvasHandedDrag() {
@@ -380,10 +406,24 @@ static void restoreCanvasNativeLayout(const PHLMONITOR& only = {}) {
     // Tiling places windows in the order they return to it, so bring them back
     // left to right, then top to bottom, as they were.
     std::vector<typename std::decay_t<decltype(g_canvasNativeLayout)>::value_type*> order;
+    const auto stillOnCanvas = [&only](const PHLWORKSPACE& workspace) {
+        const auto MONITOR = workspace ? workspace->m_monitor.lock() : nullptr;
+        return only && MONITOR && MONITOR != only && (scrollOverviewForMonitor(MONITOR) || canvasSteppedAside(MONITOR));
+    };
     for (auto& entry : g_canvasNativeLayout) {
-        const auto WORKSPACE = entry.second.workspace.lock();
-        if (!only || (WORKSPACE && WORKSPACE->m_monitor == only))
+        const auto HOME = entry.second.workspace.lock();
+        if (!stillOnCanvas(HOME)) {
             order.push_back(&entry);
+            continue;
+        }
+        // It belongs to a canvas that stays open, so it can't stay behind on
+        // the screen that closes.
+        if (const auto w = entry.second.window.lock(); validMapped(w) && w->layoutTarget() && w->m_monitor == only && !Fullscreen::controller()->isFullscreen(w)) {
+            const auto KEEP = w->layoutTarget()->position();
+            moveCanvasWindowToWorkspace(w, HOME);
+            w->layoutTarget()->setPositionGlobal(KEEP);
+            w->layoutTarget()->warpPositionSize();
+        }
     }
     std::ranges::sort(order, [](const auto* a, const auto* b) {
         return a->second.box.x != b->second.box.x ? a->second.box.x < b->second.box.x : a->second.box.y < b->second.box.y;
@@ -411,9 +451,9 @@ static void restoreCanvasNativeLayout(const PHLMONITOR& only = {}) {
         }
         Fullscreen::controller()->setFullscreenMode(w, saved.fullscreen.internal, saved.fullscreen.client);
     }
-    std::erase_if(g_canvasNativeTiling, [&only](const auto& entry) {
+    std::erase_if(g_canvasNativeTiling, [&stillOnCanvas](const auto& entry) {
         const auto WORKSPACE = entry.workspace.lock();
-        if (only && WORKSPACE && WORKSPACE->m_monitor != only)
+        if (stillOnCanvas(WORKSPACE))
             return false;
         restoreCanvasTiling(WORKSPACE, entry.root);
         return true;
@@ -3925,6 +3965,28 @@ void CScrollOverview::refreshCanvasSettings() {
     damage();
 }
 
+// Unless screens are linked, each has a canvas of its own: a window is on the
+// one of its workspace's screen and no other.
+static PHLMONITOR canvasHomeScreen(const PHLWINDOW& window) {
+    const auto WINDOW = getOverviewWindowToShow(window);
+    if (!WINDOW)
+        return nullptr;
+    const auto MONITOR = WINDOW->m_workspace ? WINDOW->m_workspace->m_monitor.lock() : nullptr;
+    return MONITOR ? MONITOR : WINDOW->m_monitor.lock();
+}
+
+bool CScrollOverview::shouldShowOverviewWindow(const PHLWINDOW& window) const {
+    return ::shouldShowOverviewWindow(window) && (!isCanvasDesktop() || ScrollOverview::Config::getCanvasLinkedScreens() || canvasHomeScreen(window) == pMonitor.lock());
+}
+
+// The canvas a window is on, when that is another screen's than this one.
+CScrollOverview* CScrollOverview::otherCanvasOf(const PHLWINDOW& window) const {
+    if (!isCanvasDesktop() || !::shouldShowOverviewWindow(window) || shouldShowOverviewWindow(window))
+        return nullptr;
+    auto* canvas = canvasOf(scrollOverviewForMonitor(canvasHomeScreen(window)));
+    return canvas && canvas != this && !canvas->isClosing() ? canvas : nullptr;
+}
+
 CBox CScrollOverview::canvasDesktopWindowBox(const PHLWINDOW& window) const {
     const auto MONITOR = pMonitor.lock();
     if (MONITOR && canvasScreenFixedWindow(window))
@@ -4987,6 +5049,8 @@ bool CScrollOverview::followCanvasWindow(PHLWINDOW window, bool syncFocus, bool 
     if (animate)
         syncAnimationConfig();
     window = getOverviewWindowToShow(window);
+    if (auto* other = otherCanvasOf(window))
+        return other->followCanvasWindow(window, syncFocus, animate);
     const auto MONITOR = pMonitor.lock();
     if (!isCanvasDesktop() || !MONITOR || !shouldShowOverviewWindow(window) || closing)
         return false;
@@ -5477,6 +5541,21 @@ bool CScrollOverview::scatterCanvasWindows() {
     return true;
 }
 
+// A window that something else moved onto this screen (a keybind, a script)
+// is still tiled under the canvas, where nobody sees it. Take it in.
+void CScrollOverview::adoptStrayWindows() {
+    const auto MONITOR = pMonitor.lock();
+    if (!isCanvasDesktop() || closing || g_canvasRestoring || g_canvasHandedDrag || !MONITOR || g_layoutManager->dragController()->target())
+        return;
+    const std::vector<PHLWINDOW> WINDOWS{Desktop::windowState()->windows().begin(), Desktop::windowState()->windows().end()};
+    for (const auto& window : WINDOWS) {
+        if (!shouldShowOverviewWindow(window) || !window->layoutTarget() || window->m_workspace != MONITOR->m_activeWorkspace || Fullscreen::controller()->isFullscreen(window) ||
+            g_canvasNativeLayout.contains(getOverviewWindowToShow(window)->metadata().stableID()))
+            continue;
+        manageCanvasWindow(window, true);
+    }
+}
+
 void CScrollOverview::seedCanvasWindows() {
     if (!isCanvasDesktop())
         return;
@@ -5801,7 +5880,7 @@ void CScrollOverview::selectHoveredWorkspace() {
     if (pMonitor && pMonitor->m_activeWorkspace != WORKSPACE) {
         if (focusSyncedFromWorkspaceID == WORKSPACE_INVALID)
             focusSyncedFromWorkspaceID = pMonitor->m_activeWorkspace ? workspaceIdOf(pMonitor->m_activeWorkspace) : WORKSPACE_INVALID;
-        pMonitor->changeWorkspace(WORKSPACE, false, true, true);
+        showWorkspaceOn(pMonitor.lock(), WORKSPACE);
     }
 
     damage();
@@ -6104,6 +6183,51 @@ bool CScrollOverview::handOffWindowDrag() {
     noteCanvasLayoutChanged();
     rebuildPending = true;
     damage();
+    return true;
+}
+
+void CScrollOverview::noteWindowMovedHere(const PHLWINDOW& window) {
+    if (window)
+        manageCanvasWindow(window, true);
+    noteCanvasLayoutChanged();
+    rebuildPending = true;
+    damage();
+}
+
+// "rehome <address> <workspace>": the window belongs on that workspace from now
+// on, also once the canvas closes. A plain move leaves the canvas thinking it
+// belongs where it was. For scripts that put windows back after a login.
+bool canvasRehomeWindow(const std::string& args) {
+    std::istringstream stream{args};
+    std::string        address;
+    int                id = 0;
+    if (!(stream >> address >> id) || id <= 0 || g_canvasRestoring || g_pointerGrabOverview || g_canvasHandedDrag || g_layoutManager->dragController()->target())
+        return false;
+    const auto& WINDOWS = Desktop::windowState()->windows();
+    const auto  IT      = std::ranges::find_if(WINDOWS, [&address](const auto& w) { return w && std::format("0x{:x}", rc<uintptr_t>(w.get())) == address; });
+    const auto  WINDOW  = IT == WINDOWS.end() ? nullptr : *IT;
+    const auto  WS      = State::workspaceState()->query().numbered(Workspace::SWorkspaceNumberedID{sc<uint32_t>(id)}).run();
+    const auto  MONITOR = valid(WS) ? WS->m_monitor.lock() : nullptr;
+    if (!validMapped(WINDOW) || !WINDOW->layoutTarget() || !MONITOR || windowIsPinned(WINDOW) || WINDOW->grouping().group() || Fullscreen::controller()->isFullscreen(WINDOW))
+        return false;
+
+    const auto ID    = WINDOW->metadata().stableID();
+    const auto SAVED = g_canvasNativeLayout.find(ID);
+    const bool HOME  = SAVED != g_canvasNativeLayout.end() ? SAVED->second.workspace.lock() == WS : WINDOW->m_workspace == WS;
+    if (HOME && WINDOW->m_workspace == WS)
+        return true;
+    const bool FLOATING = SAVED != g_canvasNativeLayout.end() ? SAVED->second.floating : WINDOW->layoutTarget()->floating();
+
+    g_canvasManagedTargets.erase(WINDOW->layoutTarget().get());
+    g_canvasNativeLayout.erase(ID);
+    g_canvasSpatialLayout.erase(ID);
+    moveCanvasWindowToWorkspace(WINDOW, WS);
+    if (!setCanvasFloating(WINDOW, FLOATING))
+        return false;
+    for (const auto& overview : scrollOverviews()) {
+        if (auto* canvas = canvasOf(overview); canvas && !canvas->isClosing())
+            canvas->noteWindowMovedHere(overview == scrollOverviewForMonitor(MONITOR) ? WINDOW : nullptr);
+    }
     return true;
 }
 
@@ -6661,6 +6785,7 @@ void CScrollOverview::endWindowDrag() {
     size_t              dropWorkspaceIdx  = 0;
     auto                DROPWORKSPACE     = dropOverview ? dropOverview->workspaceAtOverviewDropPoint(DROPPOINTLOCAL, &dropWorkspaceIdx, WINDOW) : PHLWORKSPACE{};
     const bool          CANVASDESKTOPDROP = dropOverview && dropOverview->isCanvasDesktop() && valid(dragOriginalWorkspace.lock());
+    const bool          OTHERSCREEN       = CANVASDESKTOPDROP && dropOverview != this && DROPMONITOR && valid(DROPMONITOR->m_activeWorkspace) && !ScrollOverview::Config::getCanvasLinkedScreens();
     const bool          EMPTYCANVASDROP   = CANVASDESKTOPDROP || (!DROPWORKSPACE && dropOverview && ScrollOverview::Config::getCanvasEnabled() && valid(dragOriginalWorkspace.lock()));
     // Empty canvas territory is a world coordinate, not an implicit workspace.
     // Keep the window in its source workspace and let the free-floating branch
@@ -6698,9 +6823,9 @@ void CScrollOverview::endWindowDrag() {
 
     const auto RESTOREACTIVEWORKSPACE = [&]() {
         if (MONITOR && ACTIVEWORKSPACEBEFOREDROP && MONITOR->m_activeWorkspace != ACTIVEWORKSPACEBEFOREDROP)
-            MONITOR->changeWorkspace(ACTIVEWORKSPACEBEFOREDROP, false, true, true);
+            showWorkspaceOn(MONITOR, ACTIVEWORKSPACEBEFOREDROP);
         if (DROPMONITOR && DROPMONITOR != MONITOR && DROPACTIVEWORKSPACEBEFOREDROP && DROPMONITOR->m_activeWorkspace != DROPACTIVEWORKSPACEBEFOREDROP)
-            DROPMONITOR->changeWorkspace(DROPACTIVEWORKSPACEBEFOREDROP, false, true, true);
+            showWorkspaceOn(DROPMONITOR, DROPACTIVEWORKSPACEBEFOREDROP);
     };
     const auto RESTOREVIEWPORTWORKSPACE = [&]() {
         if (!ACTIVEWORKSPACEBEFOREDROP)
@@ -6859,6 +6984,11 @@ void CScrollOverview::endWindowDrag() {
         g_pseudoFocusUntil    = Time::steadyNow() + POST_DROP_PSEUDO_FOCUS_DURATION;
     }
 
+    // Dropped on another screen's canvas: it belongs to that screen from now on,
+    // and is tiled there when the canvas closes.
+    if (OTHERSCREEN)
+        moveCanvasWindowHome(WINDOW, DROPMONITOR->m_activeWorkspace);
+
     clearDragPending();
     rebuildPending = true;
     noteCanvasLayoutChanged();
@@ -6931,7 +7061,7 @@ void CScrollOverview::moveViewportWorkspaceTo(size_t targetIndex) {
         closeOnWindow = windowClosestToWorkspaceCenter(viewportCurrentWorkspace);
 
     if (pMonitor && pMonitor->m_activeWorkspace != TARGETWORKSPACEIMAGE->pWorkspace)
-        pMonitor->changeWorkspace(TARGETWORKSPACEIMAGE->pWorkspace, false, true, true);
+        showWorkspaceOn(pMonitor.lock(), TARGETWORKSPACEIMAGE->pWorkspace);
 
     damage();
 }
@@ -8497,7 +8627,7 @@ void CScrollOverview::renderChromeLayers(PHLMONITOR monitor, const Time::steady_
 void CScrollOverview::renderDraggedWindow(PHLMONITOR monitor, size_t activeIdx, float workspacePitch, float renderScale, const Time::steady_tp& now) {
     auto*      dragOwner = g_pointerGrabOverview && g_pointerGrabOverview->dragActiveWindow ? g_pointerGrabOverview : this;
     const auto WINDOW    = getOverviewWindowToShow(dragOwner->dragActiveWindow.lock());
-    if (!shouldShowOverviewWindow(WINDOW) || !WINDOW->m_workspace)
+    if (!::shouldShowOverviewWindow(WINDOW) || !WINDOW->m_workspace) // drawn on whichever screen it is over
         return;
 
     const auto GLOBALBOX  = dragOwner->draggedWindowGlobalBox();
@@ -9340,7 +9470,7 @@ void CScrollOverview::close() {
         const auto FINALWINDOW = closeOnWindow && closeOnWindow->m_workspace == SELECTEDWORKSPACE ? getOverviewWindowToShow(closeOnWindow.lock()) : PHLWINDOW{};
 
         if (SELECTEDWORKSPACE != MONITOR->m_activeWorkspace)
-            MONITOR->changeWorkspace(SELECTEDWORKSPACE, false, true, true);
+            showWorkspaceOn(MONITOR, SELECTEDWORKSPACE);
 
         viewOffset->setValueAndWarp(Vector2D{});
         *viewOffset                = Vector2D{};
@@ -9371,7 +9501,7 @@ void CScrollOverview::close() {
 
         if (sourceIdx < images.size() && targetIdx < images.size()) {
             if (FINALWORKSPACE != MONITOR->m_activeWorkspace)
-                MONITOR->changeWorkspace(FINALWORKSPACE, false, true, true);
+                showWorkspaceOn(MONITOR, FINALWORKSPACE);
 
             if (ACTIVATESELECTION)
                 Desktop::focusState()->fullWindowFocus(closeOnWindow.lock(), Desktop::FOCUS_REASON_DESKTOP_STATE_CHANGE);
@@ -9405,7 +9535,7 @@ void CScrollOverview::close() {
         }
 
         if (SELECTEDWORKSPACE && SELECTEDWORKSPACE != MONITOR->m_activeWorkspace)
-            MONITOR->changeWorkspace(SELECTEDWORKSPACE, false, true, true);
+            showWorkspaceOn(MONITOR, SELECTEDWORKSPACE);
     } else if (closeOnWindow == Desktop::focusState()->window() && closeOnWindow->m_workspace == MONITOR->m_activeWorkspace) {
         if (focusSyncedFromWorkspaceID != WORKSPACE_INVALID) {
             const auto ACTIVEIDX   = activeWorkspaceIndex();
@@ -9424,7 +9554,7 @@ void CScrollOverview::close() {
     } else {
 
         if (closeOnWindow->m_workspace != MONITOR->m_activeWorkspace)
-            MONITOR->changeWorkspace(closeOnWindow->m_workspace, false, true, true);
+            showWorkspaceOn(MONITOR, closeOnWindow->m_workspace);
 
         if (ACTIVATESELECTION)
             Desktop::focusState()->fullWindowFocus(closeOnWindow.lock(), Desktop::FOCUS_REASON_DESKTOP_STATE_CHANGE);
@@ -9633,6 +9763,7 @@ void CScrollOverview::onPreRender() {
 
     if (rebuildPending) {
         rebuildPending = false;
+        adoptStrayWindows();
         markBlurDirty();
         redrawAll();
         syncSelectionToViewport();
@@ -10430,6 +10561,10 @@ void CScrollOverview::landOnWindow(PHLWINDOW window) {
     window             = getOverviewWindowToShow(window);
     if (!isCanvasDesktop() || !MONITOR || closing)
         return;
+    if (auto* other = otherCanvasOf(window); other && !windowIsPinned(window)) {
+        other->landOnWindow(window);
+        return;
+    }
 
     if (!shouldShowOverviewWindow(window) || windowIsPinned(window)) {
         if (canvasNavigationActive)
@@ -10474,6 +10609,8 @@ void CScrollOverview::landOnWindow(PHLWINDOW window) {
 void CScrollOverview::summonWindow(PHLWINDOW window) {
     const auto MONITOR = pMonitor.lock();
     window             = getOverviewWindowToShow(window);
+    if (otherCanvasOf(window))
+        moveCanvasWindowHome(window, MONITOR ? MONITOR->m_activeWorkspace : nullptr);
     if (!isCanvasDesktop() || !MONITOR || closing || !shouldShowOverviewWindow(window) || windowIsPinned(window) || !window->layoutTarget())
         return;
 
@@ -10531,7 +10668,7 @@ void CScrollOverview::revertAllNavigation() {
     const auto MONITOR = pMonitor.lock();
     const auto RETURN  = getOverviewWindowToShow(SpatialOverview::Navigator::state().returnWindow.lock());
 
-    if (shouldShowOverviewWindow(RETURN) && Desktop::focusState()->window() != RETURN) {
+    if (::shouldShowOverviewWindow(RETURN) && Desktop::focusState()->window() != RETURN) {
         ++g_canvasInternalFocusDepth;
         auto restoreInternalFocusDepth = Hyprutils::Utils::CScopeGuard([] { --g_canvasInternalFocusDepth; });
         Desktop::focusState()->fullWindowFocus(RETURN, Desktop::FOCUS_REASON_KEYBIND);

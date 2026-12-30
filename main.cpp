@@ -66,6 +66,7 @@ namespace Desktop::View {
 }
 bool canvasRepositionPopup(Desktop::View::CPopup* popup);
 bool canvasTakeClientWindowGesture(const PHLWINDOW& window, std::optional<Layout::eRectCorner> resizeEdge);
+bool canvasRehomeWindow(const std::string& args);
 bool canvasWindowBleedsOnto(const PHLWINDOW& window, const PHLMONITOR& monitor);
 CBox canvasX11Configure(void* surface, const CBox& box);
 CBox canvasX11Request(void* window, CBox box);
@@ -668,6 +669,8 @@ static SDispatchResult onCanvasDispatcher(std::string arg) {
     if (arg == "noop")
         return std::ranges::any_of(scrollOverviews(), [](const auto& overview) { return overview && !overview->isClosing(); }) ? SDispatchResult{}
                                                                                                                                 : SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
+    if (arg.starts_with("rehome "))
+        return canvasRehomeWindow(arg.substr(7)) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "rehome: <window address> <workspace number>"};
     if (!CANVAS)
         return arg == "refresh" ? SDispatchResult{} : SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
     if (arg == "back" || arg == "land" || arg == "frame" || arg == "undo" || arg == "redo" || arg == "fit" || arg == "summon" || arg == "search" || arg == "tune" ||
