@@ -135,7 +135,7 @@ PHLWINDOW CCanvas::windowClosestToWorkspaceCenter(size_t workspaceIdx) const {
 }
 
 void CCanvas::ensureCanvasKeyboardFocus(PHLWINDOW window) {
-    if (closing || focusedCanvas().get() != this || !g_pSeatManager)
+    if (closing || focusedCanvas().get() != this || !g_pSeatManager || panelHoldsKeyboard())
         return;
 
     window = getOverviewWindowToShow(window ? window : Desktop::focusState()->window());

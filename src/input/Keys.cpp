@@ -16,6 +16,12 @@ xkb_keysym_t getOverviewKeysym(const IKeyboard::SKeyEvent& event) {
     return xkb_state_key_get_one_sym(STATE, event.keycode + 8);
 }
 
+// A panel such as a launcher that takes every key, on any monitor.
+bool panelHoldsKeyboard() {
+    return g_pInputManager && !g_pInputManager->m_exclusiveKeyboardLSes.empty();
+}
+
+// Without a monitor: on any of them.
 bool isTopLayerFocused(PHLMONITOR monitor) {
     const auto FOCUSEDSURFACE = g_pSeatManager->m_state.keyboardFocus.lock();
 
@@ -41,7 +47,7 @@ bool isTopLayerFocused(PHLMONITOR monitor) {
         }
     }
 
-    return layerOwner && Desktop::View::validMapped(layerOwner) && layerOwner->m_monitor == monitor && layerOwner->m_layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP;
+    return layerOwner && Desktop::View::validMapped(layerOwner) && (!monitor || layerOwner->m_monitor == monitor) && layerOwner->m_layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP;
 }
 
 bool altHeld() {
@@ -442,7 +448,9 @@ void CCanvas::onKeyboardKey(const IKeyboard::SKeyEvent& event, Event::SCallbackI
     if (closing || focusedCanvas().get() != this)
         return;
 
-    if (isTopLayerFocused(pMonitor.lock()))
+    // A panel you type in keeps its keys, also from another monitor. While
+    // finding a window, only one that insists on them does.
+    if (panelHoldsKeyboard() || isTopLayerFocused(Hyprhome::Navigator::isOpen() ? pMonitor.lock() : PHLMONITOR{}))
         return;
 
     // A panel can disappear while the seat still references its now-

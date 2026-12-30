@@ -154,6 +154,7 @@ void        disarmCanvasTimers();
 
 // input/Keys.cpp
 xkb_keysym_t getOverviewKeysym(const IKeyboard::SKeyEvent& event);
+bool         panelHoldsKeyboard();
 bool         isTopLayerFocused(PHLMONITOR monitor);
 bool         altHeld();
 

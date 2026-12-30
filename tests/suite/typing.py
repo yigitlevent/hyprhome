@@ -47,6 +47,25 @@ with Desk("typing") as d:
         saw = typed("a")
         check("on the canvas it goes to the window there", not saw and d.focused() == "blue", (saw, d.focused()))
 
+    # A launcher on another monitor, with the mouse on a canvas
+    if shutil.which("fuzzel"):
+        d.open("green", 2, color=GREEN)
+        go_to("blue")
+        chosen = f"{d.dir}/chosen"
+        d.do(f"hl.dsp.exec_cmd([[echo something | fuzzel --dmenu --output HDMI-A-1 > {chosen}]])")
+        time.sleep(1)
+        d.input("type", "a", "sleep", 100, "rel", 5, 5, "sleep", 100, "type", "b")
+        d.cursor(d.shown_at("green", "DP-1"))
+        d.input("rel", 3, 3, "sleep", 100, "type", "c", "sleep", 100, "key", "Return")
+        time.sleep(.5)
+        with open(chosen) as f:
+            saw = f.read().strip()
+        check("a launcher elsewhere gets the keys, with the mouse on a canvas", saw == "abc", saw)
+        d.close("green")
+        go_to("blue")
+    else:
+        print("SKIP the launcher, fuzzel is not installed")
+
     go_to("events")
     d.canvas("close HDMI-A-2")
     d.canvas("close DP-1")

@@ -123,6 +123,11 @@ void CCanvas::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbac
     if (POINTERONTOPLAYER)
         return;
 
+    // A click beside a launcher closes it. Hyprland does that, but never sees
+    // a click on a canvas.
+    if (event.state == WL_POINTER_BUTTON_STATE_PRESSED && panelHoldsKeyboard() && g_pSeatManager->m_seatGrab)
+        g_pSeatManager->setGrab(nullptr);
+
     lastMousePosLocal          = getOverviewMousePosLocal(pMonitor.lock());
     const bool     LEFT_HANDED = Hyprhome::Config::getLeftHanded();
     const uint32_t MAIN        = LEFT_HANDED ? BTN_RIGHT : BTN_LEFT;
