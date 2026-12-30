@@ -1,0 +1,86 @@
+"""Clicks and scrolling over a window go to its app. Over empty space the
+wheel zooms and a drag pans."""
+from desk import *
+
+
+def at(point):
+    d.cursor(point)
+    time.sleep(.1)
+    d.input("rel", 1, 0, "sleep", 80)
+
+
+def app_saw():
+    time.sleep(.3)
+    with open(log) as f:
+        lines = f.read().split("\n")[:-1]
+    open(log, "w").close()
+    return lines
+
+
+def slide(dx, dy):
+    return ["rel", dx, dy, "sleep", 15] * 10
+
+
+with Desk("input") as d:
+    log = f"{d.dir}/events"
+    d.open("events", 2, f"python3 {APPS}/events.py {log}")
+    time.sleep(1)
+    d.canvas("open DP-1")
+    m = d.monitors["DP-1"]
+    empty = m["x"] + 60, m["y"] + m["height"] - 120
+
+    def zoom():
+        return d.camera("DP-1")["zoom"]
+
+    at(d.shown_at("events", "DP-1"))
+    app_saw()
+    d.input("down", "sleep", 60, "up")
+    saw = app_saw()
+    check("a click reaches the app", "press 1" in saw, saw)
+    z = zoom()
+    d.input("wheel", 1, "sleep", 30, "wheel", 1)
+    saw = app_saw()
+    check("the wheel scrolls the app", "scroll" in saw and zoom() == z, (saw, zoom()))
+    d.input("mods", CTRL, "wheel", -1, "sleep", 50, "mods", 0)
+    time.sleep(.8)
+    check("CTRL + wheel zooms instead", zoom() > z, zoom())
+
+    at(empty)
+    app_saw()
+    z = zoom()
+    d.input("wheel", 1)
+    time.sleep(.5)
+    out = zoom()
+    d.input("wheel", -1, "sleep", 20, "wheel", -1)
+    time.sleep(.6)
+    check("the wheel over empty space zooms out and in", out < z < zoom(), (z, out, zoom()))
+    check("and the app gets none of it", not app_saw())
+    d.input("wheel", 1, "sleep", 20, "wheel", 1)
+    time.sleep(.5)
+
+    at(empty)
+    view, places = d.camera("DP-1")["view"], d.places()
+    d.input("down", "sleep", 60, *slide(20, -10), "up")
+    time.sleep(.6)
+    now = d.camera("DP-1")["view"]
+    check("dragging empty space pans", abs(now[0] - view[0]) > 100 and now[2] == view[2] and d.places() == places, (view, now))
+
+    at(d.shown_at("events", "DP-1"))
+    app_saw()
+    before = d.places()["events"]
+    d.input("down", "sleep", 60, *slide(10, 5), "up")
+    saw = app_saw()
+    check("a drag inside a window stays with the app", d.places()["events"] == before and "release 1" in saw, saw)
+    x, y = d.shown_at("events", "DP-1")
+    d.drag((x, y), (x + 144, y + 72))
+    check("SUPER + drag moves the window", d.places()["events"][1] != before[1], d.places())
+    check("without clicking in the app", not any("press" in s for s in app_saw()))
+    size = d.places()["events"][2]
+    at(d.shown_at("events", "DP-1", .8, .8))
+    d.input("mods", SUPER, "sleep", 80, "rdown", "sleep", 80, *slide(12, 7), "sleep", 80, "rup", "sleep", 50, "mods", 0)
+    time.sleep(.4)
+    check("SUPER + right-drag resizes it", d.places()["events"][2] != size, d.places())
+    d.canvas("off all")
+    check("it is tiled after closing", not d.places()["events"][3])
+    check("still running", d.alive())
+finish()
