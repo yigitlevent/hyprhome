@@ -100,6 +100,25 @@ static CBox clampResizedOverviewBoxToWorkspace(const CBox& box, const CBox& work
     return CBox{{left, top}, {right - left, bottom - top}};
 }
 
+// The dragged edges go to the nearest grid line, as a moved window does. An app
+// that can't have that size keeps the one it was given.
+static void snapResizedBox(CBox& box, Layout::eRectCorner corner, const SP<Layout::ITarget>& target) {
+    const double SNAP = Hyprhome::Config::getCanvasSnapSize();
+    const auto   MIN = target->minSize(), MAX = target->maxSize();
+    const auto   snap = [SNAP](double& pos, double& size, bool first, double min, double max) {
+        const double FIXED = first ? pos + size : pos;
+        double       edge  = std::round((first ? pos : pos + size) / SNAP) * SNAP;
+        while (std::abs(edge - FIXED) < min || (first ? edge >= FIXED : edge <= FIXED))
+            edge += first ? -SNAP : SNAP;
+        if (max > 0 && std::abs(edge - FIXED) > max)
+            return;
+        pos  = std::min(edge, FIXED);
+        size = std::abs(edge - FIXED);
+    };
+    snap(box.x, box.width, corner == Layout::CORNER_TOPLEFT || corner == Layout::CORNER_BOTTOMLEFT, MIN ? MIN->x : 0, MAX ? MAX->x : 0);
+    snap(box.y, box.height, corner == Layout::CORNER_TOPLEFT || corner == Layout::CORNER_TOPRIGHT, MIN ? MIN->y : 0, MAX ? MAX->y : 0);
+}
+
 CBox CCanvas::resizedWindowBox() const {
     const auto WINDOW  = getOverviewWindowToShow(resizeActiveWindow.lock());
     const auto MONITOR = pMonitor.lock();
@@ -195,6 +214,8 @@ void CCanvas::endWindowResize() {
         const auto RESIZEDBOX  = resizedWindowBox();
         const auto SCALEFACTOR = std::max(scale->value(), 0.01F) * std::max(MONITOR ? MONITOR->m_scale : 1.F, 0.01F);
         auto       GLOBALBOX   = CBox{overviewPointToGlobal(RESIZEDBOX.pos()), RESIZEDBOX.size() * (1.F / SCALEFACTOR)};
+        if (Hyprhome::Config::getCanvasSnapEnabled() && Hyprhome::Config::getCanvasAllowWindowOverflow())
+            snapResizedBox(GLOBALBOX, resizeCorner, TARGET);
 
         TARGET->damageEntire();
         TARGET->rememberFloatingSize(GLOBALBOX.size());

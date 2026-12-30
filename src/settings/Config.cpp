@@ -370,7 +370,7 @@ namespace Hyprhome::Config {
         HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CBoolValue>("plugin:hyprhome:canvas:float_on_drag", "detach tiled windows for free canvas placement", true));
         HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE,
                                       makeShared<CBoolValue>("plugin:hyprhome:canvas:allow_window_overflow", "allow canvas windows beyond the workspace footprint", true));
-        HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CBoolValue>("plugin:hyprhome:canvas:snap_enabled", "snap canvas window positions to the world grid", true));
+        HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CBoolValue>("plugin:hyprhome:canvas:snap_enabled", "moved and resized windows snap to the grid", true));
         HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CBoolValue>("plugin:hyprhome:chrome_animation:enabled", "animate desktop chrome out of canvas mode", true));
         HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE,
                                       makeShared<CStringValue>("plugin:hyprhome:chrome_animation:top_namespace", "top chrome layer namespace", Hyprlang::STRING{"omarchy-bar"}));

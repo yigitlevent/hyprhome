@@ -90,7 +90,7 @@ hl.config({
         viewport_outside_opacity = 0.26,
         float_on_drag = true,
         allow_window_overflow = true,
-        snap_enabled = true,
+        snap_enabled = true, -- moved and resized windows snap to the grid
         remember_layout = true, -- windows keep their spots across restarts
       },
 

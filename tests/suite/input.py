@@ -80,6 +80,24 @@ with Desk("input") as d:
     d.input("mods", SUPER, "sleep", 80, "rdown", "sleep", 80, *slide(12, 7), "sleep", 80, "rup", "sleep", 50, "mods", 0)
     time.sleep(.4)
     check("SUPER + right-drag resizes it", d.places()["events"][2] != size, d.places())
+
+    def off_grid(*edges):
+        return [e for e in edges if min(e % 80, 80 - e % 80) > 1]
+
+    _, (left, top), (w, h), _ = d.places()["events"]
+    check("the dragged edges are on the grid", not off_grid(left + w, top + h), d.places())
+    at(d.shown_at("events", "DP-1", .2, .2))
+    d.input("mods", SUPER, "sleep", 80, "rdown", "sleep", 80, *slide(-9, -6), "sleep", 80, "rup", "sleep", 50, "mods", 0)
+    time.sleep(.4)
+    _, (x, y), (w2, h2), _ = d.places()["events"]
+    check("from the other corner too", (x, y) != (left, top) and not off_grid(x, y), d.places())
+    check("and the opposite corner stays", abs(x + w2 - left - w) < 2 and abs(y + h2 - top - h) < 2, d.places())
+    d.ctl("eval", "hl.config({ plugin = { hyprhome = { canvas = { snap_enabled = false } } } })")
+    at(d.shown_at("events", "DP-1", .8, .8))
+    d.input("mods", SUPER, "sleep", 80, "rdown", "sleep", 80, *slide(-2.7, -1.9), "sleep", 80, "rup", "sleep", 50, "mods", 0)
+    time.sleep(.4)
+    _, (x, y), (w, h), _ = d.places()["events"]
+    check("without snapping any size will do", off_grid(x + w, y + h), d.places())
     d.canvas("off all")
     check("it is tiled after closing", not d.places()["events"][3])
     check("still running", d.alive())
