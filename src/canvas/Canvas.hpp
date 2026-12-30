@@ -124,6 +124,7 @@ class CScrollOverview : public IOverview {
     void onMouseMove(Event::SCallbackInfo& info);
     void onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbackInfo& info);
     void onCanvasButton(const IPointer::SButtonEvent& event);
+    void focusScreen();
     void onMouseAxis(const IPointer::SAxisEvent& event, Event::SCallbackInfo& info);
     void onTouchDown(const ITouch::SDownEvent& event, Event::SCallbackInfo& info);
     void onTouchMove(const ITouch::SMotionEvent& event, Event::SCallbackInfo& info);

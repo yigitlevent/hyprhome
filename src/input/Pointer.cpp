@@ -2,6 +2,13 @@
 
 // Mouse movement, buttons and scrolling.
 
+// Hyprland does this as the pointer moves, but never sees it move on a canvas.
+// Without it, apps started over an empty canvas open on the screen before.
+void CScrollOverview::focusScreen() {
+    if (const auto MONITOR = pMonitor.lock(); MONITOR && Desktop::focusState()->monitor() != MONITOR)
+        Desktop::focusState()->rawMonitorFocus(MONITOR);
+}
+
 void CScrollOverview::onMouseMove(Event::SCallbackInfo& info) {
     if (sessionLocked())
         return;
@@ -40,6 +47,8 @@ void CScrollOverview::onMouseMove(Event::SCallbackInfo& info) {
 
     info.cancelled = true;
     requestInputFrame();
+    if (!g_pointerGrabOverview && !SpatialOverview::Navigator::isOpen() && ScrollOverview::Config::getValue<bool>("misc:mouse_move_focuses_monitor"))
+        focusScreen();
 
     if (dragPendingPrimary) {
         if (!dragActiveWindow && !scrollingPanPointerDown && dragStartMouseLocal.distanceSq(lastMousePosLocal) > DRAGTHRESHOLDSQ) {
@@ -205,8 +214,10 @@ void CScrollOverview::onMouseButton(const IPointer::SButtonEvent& event, Event::
             return;
     }
 
-    if (event.state == WL_POINTER_BUTTON_STATE_PRESSED)
+    if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
         g_pointerGrabOverview = this;
+        focusScreen();
+    }
 
     info.cancelled                            = true;
     Config::Actions::state()->m_lastMouseCode = event.button;
