@@ -3,10 +3,10 @@
 #include <hyprland/src/config/shared/complex/ComplexDataTypes.hpp>
 #include <hyprland/src/render/pass/PassElement.hpp>
 
-class CScrollOverviewPassElement : public IPassElement {
+class CCanvasPassElement : public IPassElement {
   public:
-    CScrollOverviewPassElement();
-    ~CScrollOverviewPassElement() override = default;
+    CCanvasPassElement();
+    ~CCanvasPassElement() override = default;
 
     std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override;
     ePassElementType              type() override {
@@ -18,7 +18,7 @@ class CScrollOverviewPassElement : public IPassElement {
     CRegion             opaqueRegion(Render::CRenderContext& ctx) override;
 
     const char* passName() override {
-        return "CScrollOverviewPassElement";
+        return "CCanvasPassElement";
     }
 };
 

@@ -56,7 +56,7 @@ ECanvasWindowCategory canvasWindowCategory(const PHLWINDOW& window) {
 
 bool canvasHoldsWindow(const PHLWINDOW& window); // canvas/Windows.cpp
 
-namespace SpatialOverview::Navigator {
+namespace Hyprhome::Navigator {
     namespace {
         SState                                 g_state;
         std::function<void()>                  g_damage;

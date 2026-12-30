@@ -16,7 +16,7 @@
 #include <hyprgraphics/image/Image.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
 
-namespace SpatialOverview::Icons {
+namespace Hyprhome::Icons {
     namespace {
         namespace fs = std::filesystem;
 

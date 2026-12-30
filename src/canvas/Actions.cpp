@@ -1,10 +1,10 @@
 #include "canvas/Internal.hpp"
 #include "hyprland/Hooks.hpp"
 
-// The actions keys and scripts can run: hl.plugin.<name>.overview, navigate,
-// window and canvas.
+// The actions keys and scripts can run: hl.plugin.hyprhome.canvas, navigate
+// and window.
 
-static std::pair<std::string, std::string> splitOverviewArg(const std::string& arg) {
+static std::pair<std::string, std::string> splitShowArg(const std::string& arg) {
     const auto FIRST = arg.find_first_not_of(" \t");
     if (FIRST == std::string::npos)
         return {"on", ""};
@@ -21,7 +21,7 @@ static std::pair<std::string, std::string> splitOverviewArg(const std::string& a
     return {arg.substr(FIRST, SEPARATOR - FIRST), arg.substr(TARGET, LAST - TARGET + 1)};
 }
 
-static std::vector<PHLMONITOR> overviewTargetMonitors(const std::string& target) {
+static std::vector<PHLMONITOR> targetMonitors(const std::string& target) {
     if (target == "all")
         return State::monitorState()->monitors();
 
@@ -37,29 +37,29 @@ static std::vector<PHLMONITOR> overviewTargetMonitors(const std::string& target)
 
 static SP<IOverview> dispatcherOverview() {
     if (Config::Actions::state() && Config::Actions::state()->m_lastMouseCode != 0)
-        return g_pInputManager ? scrollOverviewAt(g_pInputManager->getMouseCoordsInternal()) : SP<IOverview>{};
+        return g_pInputManager ? canvasAt(g_pInputManager->getMouseCoordsInternal()) : SP<IOverview>{};
 
-    return activeScrollOverview();
+    return activeCanvas();
 }
 
 bool openCanvasOverview(PHLMONITOR monitor) {
-    if (!monitor || scrollOverviewForMonitor(monitor))
+    if (!monitor || canvasForMonitor(monitor))
         return true;
 
-    if (!ensureScrollOverviewHooks())
+    if (!ensureCanvasHooks())
         return false;
 
     const bool PREVRENDERINGOVERVIEW = renderingOverview;
     renderingOverview                = true;
-    auto overview                    = makeShared<CScrollOverview>(monitor->m_activeWorkspace, false, monitor);
-    registerScrollOverview(overview);
+    auto overview                    = makeShared<CCanvas>(monitor->m_activeWorkspace, false, monitor);
+    registerCanvas(overview);
     renderingOverview = PREVRENDERINGOVERVIEW;
     canvasReclaimScreen(monitor);
     return true;
 }
 
-static SDispatchResult onOverviewDispatcher(std::string arg) {
-    const auto [ACTION, TARGET] = splitOverviewArg(arg);
+static SDispatchResult showCanvas(std::string arg) {
+    const auto [ACTION, TARGET] = splitShowArg(arg);
 
     const auto ACTIVE = dispatcherOverview();
 
@@ -72,10 +72,10 @@ static SDispatchResult onOverviewDispatcher(std::string arg) {
             return {};
         }
 
-        const auto MONITORS = overviewTargetMonitors(TARGET);
+        const auto MONITORS = targetMonitors(TARGET);
         if (MONITORS.empty())
             return {.success = false, .error = "monitor not found: " + TARGET};
-        if (const auto overview = scrollOverviewForMonitor(MONITORS.front()))
+        if (const auto overview = canvasForMonitor(MONITORS.front()))
             overview->close();
         return {};
     }
@@ -83,14 +83,14 @@ static SDispatchResult onOverviewDispatcher(std::string arg) {
     if (ACTION != "toggle" && ACTION != "on" && ACTION != "open" && ACTION != "enable")
         return {.success = false, .error = "invalid arg. expected toggle|open|close [monitor|all]"};
 
-    const auto MONITORS = overviewTargetMonitors(TARGET);
+    const auto MONITORS = targetMonitors(TARGET);
     if (MONITORS.empty())
         return {.success = false, .error = TARGET.empty() ? "no active monitor" : "monitor not found: " + TARGET};
 
-    const bool ALL_OPEN = std::ranges::all_of(MONITORS, [](const auto& monitor) { return !!scrollOverviewForMonitor(monitor); });
+    const bool ALL_OPEN = std::ranges::all_of(MONITORS, [](const auto& monitor) { return !!canvasForMonitor(monitor); });
     if (ACTION == "toggle" && ALL_OPEN) {
         for (const auto& monitor : MONITORS) {
-            if (const auto overview = scrollOverviewForMonitor(monitor)) {
+            if (const auto overview = canvasForMonitor(monitor)) {
                 if (overview->isClosing())
                     overview->reopen();
                 else
@@ -115,7 +115,7 @@ static SDispatchResult onNavigateDispatcher(std::string arg) {
 }
 
 static SDispatchResult onWindowDispatcher(std::string arg) {
-    const auto OVERVIEW = scrollOverviewAt(g_pInputManager->getMouseCoordsInternal());
+    const auto OVERVIEW = canvasAt(g_pInputManager->getMouseCoordsInternal());
     if (!OVERVIEW)
         return {};
 
@@ -146,8 +146,8 @@ void requestFlightDeckNative(PHLWINDOW window, Fullscreen::eFullscreenMode mode)
         [](void*) {
             g_flightDeckIdle   = nullptr;
             const auto request = std::move(g_flightDeckRequest);
-            clearScrollOverviews();
-            disableScrollOverviewHooks();
+            clearCanvases();
+            disableCanvasHooks();
             const auto w = request->window.lock();
             if (validMapped(w)) {
                 g_flightDeckNativeWindow  = w;
@@ -166,14 +166,17 @@ void requestFlightDeckNative(PHLWINDOW window, Fullscreen::eFullscreenMode mode)
 }
 
 static SDispatchResult onCanvasDispatcher(std::string arg) {
+    static const std::unordered_set<std::string> SHOW = {"toggle", "on", "open", "enable", "off", "close", "disable"};
+    if (SHOW.contains(splitShowArg(arg).first))
+        return showCanvas(arg);
     if (arg == "switch next" || arg == "switch prev") {
-        auto* CANVAS = dynamic_cast<CScrollOverview*>(dispatcherOverview().get());
+        auto* CANVAS = dynamic_cast<CCanvas*>(dispatcherOverview().get());
         if (!CANVAS)
             return {.success = false, .error = "Open the canvas before using this action"};
         return CANVAS->switchWindow(arg == "switch next" ? 1 : -1) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "No window to switch to"};
     }
     const auto OVERVIEW = dispatcherOverview();
-    auto*      CANVAS   = OVERVIEW ? dynamic_cast<CScrollOverview*>(OVERVIEW.get()) : nullptr;
+    auto*      CANVAS   = OVERVIEW ? dynamic_cast<CCanvas*>(OVERVIEW.get()) : nullptr;
     if (arg == "restore") {
         if (const auto w = g_flightDeckNativeWindow.lock(); validMapped(w))
             Fullscreen::controller()->setFullscreenMode(w, g_flightDeckPreviousModes.internal, g_flightDeckPreviousModes.client);
@@ -193,7 +196,7 @@ static SDispatchResult onCanvasDispatcher(std::string arg) {
     // For keys that have nothing to do on the canvas (tiling): succeeds, so
     // canvas_or() bindings skip their fallback, only while a canvas is open.
     if (arg == "noop")
-        return std::ranges::any_of(scrollOverviews(), [](const auto& overview) { return overview && !overview->isClosing(); }) ?
+        return std::ranges::any_of(canvases(), [](const auto& overview) { return overview && !overview->isClosing(); }) ?
             SDispatchResult{} :
             SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
     if (arg.starts_with("tile "))
@@ -205,8 +208,7 @@ static SDispatchResult onCanvasDispatcher(std::string arg) {
     if (!CANVAS)
         return arg == "refresh" ? SDispatchResult{} : SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
     if (arg == "back" || arg == "land" || arg == "frame" || arg == "undo" || arg == "redo" || arg == "fit" || arg == "summon" || arg == "search" || arg == "tune" ||
-        arg.starts_with("search ") || arg.starts_with("zoom ") || arg.starts_with("pan ") || arg.starts_with("nudge ") || arg.starts_with("area ") || arg.starts_with("go ") ||
-        arg.starts_with("send "))
+        arg.starts_with("search ") || arg.starts_with("zoom ") || arg.starts_with("pan ") || arg.starts_with("nudge "))
         return CANVAS->flightDeckAction(arg) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "No matching window, area or undo state"};
 
     std::istringstream stream{arg};
@@ -244,10 +246,9 @@ static SDispatchResult onCanvasDispatcher(std::string arg) {
 }
 
 void registerActions() {
-    ScrollOverview::Config::registerDispatcher("overview", ::onOverviewDispatcher);
-    ScrollOverview::Config::registerDispatcher("navigate", ::onNavigateDispatcher);
-    ScrollOverview::Config::registerDispatcher("window", ::onWindowDispatcher);
-    ScrollOverview::Config::registerDispatcher("canvas", ::onCanvasDispatcher);
+    Hyprhome::Config::registerDispatcher("navigate", ::onNavigateDispatcher);
+    Hyprhome::Config::registerDispatcher("window", ::onWindowDispatcher);
+    Hyprhome::Config::registerDispatcher("canvas", ::onCanvasDispatcher);
 }
 
 void cancelPendingActions() {

@@ -43,9 +43,9 @@ namespace OverviewWindow {
 
         const bool  fullscreen     = Fullscreen::controller()->isFullscreen(window);
         const bool  active         = Desktop::focusState()->window() == window;
-        float       targetOpacity  = fullscreen ? ScrollOverview::Config::getValue<float>("decoration:fullscreen_opacity") :
-            active                              ? ScrollOverview::Config::getValue<float>("decoration:active_opacity") :
-                                                  ScrollOverview::Config::getValue<float>("decoration:inactive_opacity");
+        float       targetOpacity  = fullscreen ? Hyprhome::Config::getValue<float>("decoration:fullscreen_opacity") :
+            active                              ? Hyprhome::Config::getValue<float>("decoration:active_opacity") :
+                                                  Hyprhome::Config::getValue<float>("decoration:inactive_opacity");
         const auto& ruleOpacityVar = fullscreen ? window->m_ruleApplicator->alphaFullscreen() :
             active                              ? window->m_ruleApplicator->alpha() :
                                                   window->m_ruleApplicator->alphaInactive();
@@ -106,7 +106,7 @@ namespace OverviewWindow {
                                                                                (GROUPLOCKED ? "group:col.border_locked_inactive" : "group:col.border_inactive")) :
                                                                    (ISACTIVE ? (NOGROUP ? "general:col.nogroup_border_active" : "general:col.active_border") :
                                                                                (NOGROUP ? "general:col.nogroup_border" : "general:col.inactive_border"));
-            const auto BORDERCOLOR  = ScrollOverview::Config::getValue<Config::CGradientValueData>(BORDERKEY);
+            const auto BORDERCOLOR  = Hyprhome::Config::getValue<Config::CGradientValueData>(BORDERKEY);
 
             if (pres.m_borderDecoration) {
                 pres.m_borderDecoration->m_gradient.m_current =
@@ -114,13 +114,13 @@ namespace OverviewWindow {
                 pres.m_borderDecoration->m_gradient.m_previous = pres.m_borderDecoration->m_gradient.m_current;
             }
 
-            const auto SHADOWACTIVE   = ScrollOverview::Config::getValue<Config::CGradientValueData>("decoration:shadow:color");
+            const auto SHADOWACTIVE   = Hyprhome::Config::getValue<Config::CGradientValueData>("decoration:shadow:color");
             const auto SHADOWINACTIVE = Config::mgr()->getConfigValue("decoration:shadow:color_inactive").setByUser ?
-                ScrollOverview::Config::getValue<Config::CGradientValueData>("decoration:shadow:color_inactive") :
+                Hyprhome::Config::getValue<Config::CGradientValueData>("decoration:shadow:color_inactive") :
                 SHADOWACTIVE;
-            const auto GLOWACTIVE     = ScrollOverview::Config::getValue<Config::CGradientValueData>("decoration:glow:color");
+            const auto GLOWACTIVE     = Hyprhome::Config::getValue<Config::CGradientValueData>("decoration:glow:color");
             const auto GLOWINACTIVE   = Config::mgr()->getConfigValue("decoration:glow:color_inactive").setByUser ?
-                ScrollOverview::Config::getValue<Config::CGradientValueData>("decoration:glow:color_inactive") :
+                Hyprhome::Config::getValue<Config::CGradientValueData>("decoration:glow:color_inactive") :
                 GLOWACTIVE;
 
             const auto TRAITS = window->backend().traits();
@@ -144,10 +144,10 @@ namespace OverviewWindow {
             pres.alpha(Desktop::View::WINDOW_ALPHA_ACTIVE)->value() = getOverviewWindowTargetOpacity(window);
 
             const bool ISMODALSHADOWED = TRAITS.hasModalChild;
-            float      dim             = ISACTIVE || window->m_ruleApplicator->noDim().valueOrDefault() || !ScrollOverview::Config::getValue<bool>("decoration:dim_inactive") ?
+            float      dim             = ISACTIVE || window->m_ruleApplicator->noDim().valueOrDefault() || !Hyprhome::Config::getValue<bool>("decoration:dim_inactive") ?
                 0.F :
-                ScrollOverview::Config::getValue<float>("decoration:dim_strength");
-            if (ISMODALSHADOWED && ScrollOverview::Config::getValue<bool>("decoration:dim_modal"))
+                Hyprhome::Config::getValue<float>("decoration:dim_strength");
+            if (ISMODALSHADOWED && Hyprhome::Config::getValue<bool>("decoration:dim_modal"))
                 dim += (1.F - dim) / 2.F;
             pres.m_dimPercent->value() = dim;
         }
@@ -342,7 +342,7 @@ namespace OverviewWindow {
     }
 
     bool shouldUsePrecomputedBlur(const PHLWINDOW& window, PHLMONITOR monitor, const CBox* workspaceBox, const CBox* windowBox, bool dragged) {
-        return !dragged && ScrollOverview::Config::getValue<bool>("decoration:blur:new_optimizations") && shouldShowOverviewWindow(window) && !window->isFloating() &&
+        return !dragged && Hyprhome::Config::getValue<bool>("decoration:blur:new_optimizations") && shouldShowOverviewWindow(window) && !window->isFloating() &&
             shouldBlurBackground(window) && overviewWindowFitsWorkspaceBox(workspaceBox, windowBox) && overviewWorkspaceBoxReadyForPrecomputedBlur(monitor, workspaceBox);
     }
 

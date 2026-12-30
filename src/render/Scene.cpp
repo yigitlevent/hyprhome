@@ -2,7 +2,7 @@
 
 // Draws everything on the canvas in order.
 
-void CScrollOverview::renderCanvasDesktopScene(PHLMONITOR monitor, float renderScale, const Time::steady_tp& now) {
+void CCanvas::renderCanvasDesktopScene(PHLMONITOR monitor, float renderScale, const Time::steady_tp& now) {
     if (!monitor)
         return;
 
@@ -37,14 +37,14 @@ void CScrollOverview::renderCanvasDesktopScene(PHLMONITOR monitor, float renderS
     }
 }
 
-void CScrollOverview::renderChromeLayers(PHLMONITOR monitor, const Time::steady_tp& now) {
+void CCanvas::renderChromeLayers(PHLMONITOR monitor, const Time::steady_tp& now) {
     if (!monitor)
         return;
 
-    const bool  ANIMATE    = ScrollOverview::Config::getChromeAnimationEnabled();
+    const bool  ANIMATE    = Hyprhome::Config::getChromeAnimationEnabled();
     const float PROGRESS   = ANIMATE ? overviewProgress() : 0.F;
-    const auto  TOPNS      = ScrollOverview::Config::getChromeTopNamespace();
-    const auto  BOTTOMNS   = ScrollOverview::Config::getChromeBottomNamespace();
+    const auto  TOPNS      = Hyprhome::Config::getChromeTopNamespace();
+    const auto  BOTTOMNS   = Hyprhome::Config::getChromeBottomNamespace();
     const float FULLHEIGHT = monitor->m_size.y * monitor->m_scale;
 
     for (const auto LAYER : {ZWLR_LAYER_SHELL_V1_LAYER_TOP, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY}) {
@@ -60,9 +60,9 @@ void CScrollOverview::renderChromeLayers(PHLMONITOR monitor, const Time::steady_
                 continue;
             }
 
-            const float TARGETSCALE        = ISTOP ? ScrollOverview::Config::getChromeTopScale() : ScrollOverview::Config::getChromeBottomScale();
+            const float TARGETSCALE        = ISTOP ? Hyprhome::Config::getChromeTopScale() : Hyprhome::Config::getChromeBottomScale();
             const float LAYERSCALE         = 1.F + (TARGETSCALE - 1.F) * PROGRESS;
-            const float TRAVEL             = ISTOP ? ScrollOverview::Config::getChromeTopTravel() : ScrollOverview::Config::getChromeBottomTravel();
+            const float TRAVEL             = ISTOP ? Hyprhome::Config::getChromeTopTravel() : Hyprhome::Config::getChromeBottomTravel();
             const float EDGEHEIGHT         = std::max(1.F, sc<float>(SURFACE->m_geometry.height) * monitor->m_scale);
             const float CENTERCOMPENSATION = FULLHEIGHT * 0.5F * (1.F - LAYERSCALE);
             const float DISTANCE           = EDGEHEIGHT * TRAVEL * PROGRESS + CENTERCOMPENSATION;
@@ -76,7 +76,7 @@ void CScrollOverview::renderChromeLayers(PHLMONITOR monitor, const Time::steady_
 
             auto&       ALPHA         = SURFACE->alpha()[Desktop::View::LS_ALPHA_FADE];
             const float PREVIOUSALPHA = ALPHA->value();
-            const float TARGETALPHA   = ScrollOverview::Config::getChromeOpacity();
+            const float TARGETALPHA   = Hyprhome::Config::getChromeOpacity();
             ALPHA->setValueAndWarp(PREVIOUSALPHA * (1.F + (TARGETALPHA - 1.F) * PROGRESS));
             g_pHyprRenderer->renderLayer(ctx, SURFACE, monitor, now);
             ALPHA->setValueAndWarp(PREVIOUSALPHA);
@@ -86,7 +86,7 @@ void CScrollOverview::renderChromeLayers(PHLMONITOR monitor, const Time::steady_
     }
 }
 
-void CScrollOverview::renderDraggedWindow(PHLMONITOR monitor, float renderScale, const Time::steady_tp& now) {
+void CCanvas::renderDraggedWindow(PHLMONITOR monitor, float renderScale, const Time::steady_tp& now) {
     auto*      dragOwner = g_pointerGrabOverview && g_pointerGrabOverview->dragActiveWindow ? g_pointerGrabOverview : this;
     const auto WINDOW    = getOverviewWindowToShow(dragOwner->dragActiveWindow.lock());
     if (!::shouldShowOverviewWindow(WINDOW) || !WINDOW->m_workspace) // drawn on whichever screen it is over
@@ -105,8 +105,7 @@ void CScrollOverview::renderDraggedWindow(PHLMONITOR monitor, float renderScale,
     renderWindowLive(monitor, WINDOW, windowBox, dragOwner->dragPreviewScale(), now, nullptr, true);
 }
 
-void CScrollOverview::renderWindowLive(PHLMONITOR monitor, PHLWINDOW window, const CBox& windowBox, float renderScale, const Time::steady_tp& now, const CBox* workspaceBox,
-                                       bool dragged) {
+void CCanvas::renderWindowLive(PHLMONITOR monitor, PHLWINDOW window, const CBox& windowBox, float renderScale, const Time::steady_tp& now, const CBox* workspaceBox, bool dragged) {
     if (!window)
         return;
 
@@ -142,31 +141,31 @@ void CScrollOverview::renderWindowLive(PHLMONITOR monitor, PHLWINDOW window, con
     });
 }
 
-void CScrollOverview::damage() {
+void CCanvas::damage() {
     blockDamageReporting = true;
     g_pHyprRenderer->damageMonitor(pMonitor.lock());
     blockDamageReporting = false;
 }
 
-void CScrollOverview::markBlurDirty() {
+void CCanvas::markBlurDirty() {
     overviewBlurDirty = true;
 }
 
-void CScrollOverview::markBackdropBlurDirty() {
+void CCanvas::markBackdropBlurDirty() {
     backdropBlurDirty  = true;
     backdropSharpDirty = true;
 }
 
-void CScrollOverview::onDamageReported() {
+void CCanvas::onDamageReported() {
     return;
 }
 
-void CScrollOverview::render() {
+void CCanvas::render() {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
         return;
 
-    SpatialOverview::BarrelShader::updateUniforms(distortionProgress());
+    Hyprhome::BarrelShader::updateUniforms(distortionProgress());
 
     if (g_pointerGrabOverview && g_pointerGrabOverview != this && g_pointerGrabOverview->dragActiveWindow && isOverviewPointerOnMonitor(MONITOR))
         lastMousePosLocal = getOverviewMousePosLocal(MONITOR);
@@ -187,9 +186,9 @@ void CScrollOverview::render() {
         lastOverviewBlurViewOffset = VIEWOFFSET;
     }
 
-    const auto WALLPAPERMODE = ScrollOverview::Config::getWallpaperMode();
+    const auto WALLPAPERMODE = Hyprhome::Config::getWallpaperMode();
 
-    const float BLURALPHA = ScrollOverview::Config::getBlur() ? ScrollOverview::Config::getBlurStrength() * overviewProgress() : 0.F;
+    const float BLURALPHA = Hyprhome::Config::getBlur() ? Hyprhome::Config::getBlurStrength() * overviewProgress() : 0.F;
     if (BLURALPHA > 0.001F && WALLPAPERMODE != 1)
         updateBackdropBlurCache(MONITOR, WALLPAPERMODE, NOW);
 
@@ -223,7 +222,7 @@ void CScrollOverview::render() {
     renderCanvasMinimap(MONITOR);
     renderChromeLayers(MONITOR, NOW);
     renderNavigatorHud(MONITOR);
-    SpatialOverview::Hud::endFrame();
+    Hyprhome::Hud::endFrame();
     sendOverviewFrameCallbacks(NOW);
     if (canvasPopupFading())
         schedulePopupFadeFrame();

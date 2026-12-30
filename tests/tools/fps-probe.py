@@ -37,6 +37,6 @@ def activate(app):
 
 # Not unique: another probe running elsewhere (say, in the live session)
 # must not swallow this one.
-app = Gtk.Application(application_id="dev.spatialoverview.fpsprobe", flags=Gio.ApplicationFlags.NON_UNIQUE)
+app = Gtk.Application(application_id="dev.hyprhome.fpsprobe", flags=Gio.ApplicationFlags.NON_UNIQUE)
 app.connect("activate", activate)
 app.run(None)

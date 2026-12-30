@@ -3,7 +3,7 @@
 // Hyprland settings and visibility changed while the canvas is open, and put back
 // after.
 
-void CScrollOverview::forceSurfaceVisibility(SP<CWLSurfaceResource> surface) {
+void CCanvas::forceSurfaceVisibility(SP<CWLSurfaceResource> surface) {
     if (!surface)
         return;
 
@@ -22,7 +22,7 @@ void CScrollOverview::forceSurfaceVisibility(SP<CWLSurfaceResource> surface) {
     HLSURFACE->m_visibleRegion = {};
 }
 
-void CScrollOverview::forceWindowSurfaceVisibility(PHLWINDOW window) {
+void CCanvas::forceWindowSurfaceVisibility(PHLWINDOW window) {
     if (!window || !window->wlSurface() || !window->wlSurface()->resource())
         return;
 
@@ -41,7 +41,7 @@ void CScrollOverview::forceWindowSurfaceVisibility(PHLWINDOW window) {
         nullptr);
 }
 
-void CScrollOverview::forceWindowVisible(PHLWINDOW window) {
+void CCanvas::forceWindowVisible(PHLWINDOW window) {
     if (!window)
         return;
 
@@ -63,7 +63,7 @@ void CScrollOverview::forceWindowVisible(PHLWINDOW window) {
     window->presentation().alpha(FULLSCREENALPHA)->setValueAndWarp(1.F);
 }
 
-void CScrollOverview::forceLayersAboveFullscreen() {
+void CCanvas::forceLayersAboveFullscreen() {
     if (!pMonitor)
         return;
 
@@ -94,7 +94,7 @@ void CScrollOverview::forceLayersAboveFullscreen() {
     }
 }
 
-void CScrollOverview::restoreForcedSurfaceVisibility() {
+void CCanvas::restoreForcedSurfaceVisibility() {
     for (auto& entry : forcedSurfaceVisibility) {
         const auto SURFACE = entry.surface.lock();
         if (!SURFACE)
@@ -110,7 +110,7 @@ void CScrollOverview::restoreForcedSurfaceVisibility() {
     forcedSurfaceVisibility.clear();
 }
 
-void CScrollOverview::restoreForcedWindowVisibility() {
+void CCanvas::restoreForcedWindowVisibility() {
     std::vector<SP<Desktop::View::CGroup>> groupsToRefresh;
 
     for (auto& entry : forcedWindowVisibility) {
@@ -139,7 +139,7 @@ void CScrollOverview::restoreForcedWindowVisibility() {
     forcedWindowVisibility.clear();
 }
 
-void CScrollOverview::restoreForcedLayerVisibility() {
+void CCanvas::restoreForcedLayerVisibility() {
     for (auto& entry : forcedLayerVisibility) {
         if (!entry.layer)
             continue;
@@ -174,7 +174,7 @@ void CScrollOverview::restoreForcedLayerVisibility() {
     forcedLayerVisibility.clear();
 }
 
-void CScrollOverview::applyWorkspaceAnimationOverrides() {
+void CCanvas::applyWorkspaceAnimationOverrides() {
     if (!sharedStateOwner || workspaceAnimationsOverridden)
         return;
 
@@ -196,7 +196,7 @@ void CScrollOverview::applyWorkspaceAnimationOverrides() {
     workspaceAnimationsOverridden = true;
 }
 
-void CScrollOverview::restoreWorkspaceAnimationOverrides() {
+void CCanvas::restoreWorkspaceAnimationOverrides() {
     if (!workspaceAnimationsOverridden)
         return;
 
@@ -226,7 +226,7 @@ void CScrollOverview::restoreWorkspaceAnimationOverrides() {
     workspaceAnimationsOverridden = false;
 }
 
-void CScrollOverview::forceWorkspaceAlphaVisible() {
+void CCanvas::forceWorkspaceAlphaVisible() {
     for (const auto& workspace : State::workspaceState()->workspaces()) {
         if (!workspace || !workspace->m_alpha)
             continue;
@@ -236,7 +236,7 @@ void CScrollOverview::forceWorkspaceAlphaVisible() {
     }
 }
 
-void CScrollOverview::forceWorkspaceWindowsDecoRecalc(const PHLWORKSPACE& workspace) {
+void CCanvas::forceWorkspaceWindowsDecoRecalc(const PHLWORKSPACE& workspace) {
     if (!workspace)
         return;
 
@@ -248,39 +248,39 @@ void CScrollOverview::forceWorkspaceWindowsDecoRecalc(const PHLWORKSPACE& worksp
         OverviewWindow::forceDecoRecalc(windowRef.lock());
 }
 
-void CScrollOverview::applyInputConfigOverrides() {
+void CCanvas::applyInputConfigOverrides() {
     if (!sharedStateOwner || inputConfigOverridden)
         return;
 
-    previousNoWarps                    = ScrollOverview::Config::getValue<int>("cursor:no_warps");
-    previousWarpOnChangeWorkspace      = ScrollOverview::Config::getValue<int>("cursor:warp_on_change_workspace");
-    previousWarpOnToggleSpecial        = ScrollOverview::Config::getValue<int>("cursor:warp_on_toggle_special");
-    previousWarpBackAfterNonMouseInput = ScrollOverview::Config::getValue<int>("cursor:warp_back_after_non_mouse_input");
-    previousFollowMouse                = ScrollOverview::Config::getValue<int>("input:follow_mouse");
+    previousNoWarps                    = Hyprhome::Config::getValue<int>("cursor:no_warps");
+    previousWarpOnChangeWorkspace      = Hyprhome::Config::getValue<int>("cursor:warp_on_change_workspace");
+    previousWarpOnToggleSpecial        = Hyprhome::Config::getValue<int>("cursor:warp_on_toggle_special");
+    previousWarpBackAfterNonMouseInput = Hyprhome::Config::getValue<int>("cursor:warp_back_after_non_mouse_input");
+    previousFollowMouse                = Hyprhome::Config::getValue<int>("input:follow_mouse");
     g_userFollowMouse                  = previousFollowMouse;
     inputConfigOverridden              = true;
 
-    ScrollOverview::Config::setValue("cursor:no_warps", 1);
-    ScrollOverview::Config::setValue("cursor:warp_on_change_workspace", 0);
-    ScrollOverview::Config::setValue("cursor:warp_on_toggle_special", 0);
-    ScrollOverview::Config::setValue("cursor:warp_back_after_non_mouse_input", 0);
-    ScrollOverview::Config::setValue("input:follow_mouse", 0);
+    Hyprhome::Config::setValue("cursor:no_warps", 1);
+    Hyprhome::Config::setValue("cursor:warp_on_change_workspace", 0);
+    Hyprhome::Config::setValue("cursor:warp_on_toggle_special", 0);
+    Hyprhome::Config::setValue("cursor:warp_back_after_non_mouse_input", 0);
+    Hyprhome::Config::setValue("input:follow_mouse", 0);
 }
 
-void CScrollOverview::restoreInputConfigOverrides() {
+void CCanvas::restoreInputConfigOverrides() {
     if (!inputConfigOverridden)
         return;
 
-    ScrollOverview::Config::setValue("cursor:no_warps", previousNoWarps);
-    ScrollOverview::Config::setValue("cursor:warp_on_change_workspace", previousWarpOnChangeWorkspace);
-    ScrollOverview::Config::setValue("cursor:warp_on_toggle_special", previousWarpOnToggleSpecial);
-    ScrollOverview::Config::setValue("cursor:warp_back_after_non_mouse_input", previousWarpBackAfterNonMouseInput);
-    ScrollOverview::Config::setValue("input:follow_mouse", previousFollowMouse);
+    Hyprhome::Config::setValue("cursor:no_warps", previousNoWarps);
+    Hyprhome::Config::setValue("cursor:warp_on_change_workspace", previousWarpOnChangeWorkspace);
+    Hyprhome::Config::setValue("cursor:warp_on_toggle_special", previousWarpOnToggleSpecial);
+    Hyprhome::Config::setValue("cursor:warp_back_after_non_mouse_input", previousWarpBackAfterNonMouseInput);
+    Hyprhome::Config::setValue("input:follow_mouse", previousFollowMouse);
 
     inputConfigOverridden = false;
 }
 
-void CScrollOverview::emitFullscreenVisibilityState(PHLWINDOW window, bool hideFullscreen) {
+void CCanvas::emitFullscreenVisibilityState(PHLWINDOW window, bool hideFullscreen) {
     if (emittingFullscreenVisibilityState)
         return;
 

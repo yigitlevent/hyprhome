@@ -13,11 +13,11 @@ static const void* g_canvasBuildingFor = nullptr;
 // Canvas windows are real windows at real coordinates, so they can lie over a
 // screen that has no canvas. They don't belong there: not drawn, not clickable.
 bool canvasWindowBleedsOnto(const PHLWINDOW& window, const PHLMONITOR& monitor) {
-    if (!window || !monitor || scrollOverviews().empty() || g_canvasRestoring || scrollOverviewForMonitor(monitor))
+    if (!window || !monitor || canvases().empty() || g_canvasRestoring || canvasForMonitor(monitor))
         return false;
     // Never hide a window on its own screen, whatever the canvas remembers.
     const auto OWN = window->m_monitor.lock();
-    return OWN && OWN != monitor && scrollOverviewForMonitor(OWN) && g_canvasNativeLayout.contains(window->metadata().stableID()) && !canvasFullscreenWindow(window) &&
+    return OWN && OWN != monitor && canvasForMonitor(OWN) && g_canvasNativeLayout.contains(window->metadata().stableID()) && !canvasFullscreenWindow(window) &&
         !windowIsPinned(window);
 }
 
@@ -47,7 +47,7 @@ static bool attachCanvasLayoutTarget(const PHLWINDOW& w) {
     if (!TARGET || !valid(WORKSPACE) || !WORKSPACE->space())
         return false;
     if (TARGET->space() != WORKSPACE->space() || !TARGET->space()->workspace()) {
-        Log::logger->log(Log::WARN, std::format("[spatialoverview] re-attaching window {:x} to the layout of workspace {}", rc<uintptr_t>(w.get()), workspaceIdOf(WORKSPACE)));
+        Log::logger->log(Log::WARN, std::format("[hyprhome] re-attaching window {:x} to the layout of workspace {}", rc<uintptr_t>(w.get()), workspaceIdOf(WORKSPACE)));
         g_layoutManager->newTarget(TARGET, WORKSPACE->space());
     }
     const auto SPACE = TARGET->space();
@@ -129,7 +129,7 @@ bool shouldShowOverviewWindow(const PHLWINDOW& window) {
 
     // A canvas holds the windows of the screens it is open on. The other
     // screens keep their windows where they are.
-    if (!scrollOverviews().empty() && WINDOW->m_monitor.lock().get() != g_canvasBuildingFor && !scrollOverviewForMonitor(WINDOW->m_monitor.lock()))
+    if (!canvases().empty() && WINDOW->m_monitor.lock().get() != g_canvasBuildingFor && !canvasForMonitor(WINDOW->m_monitor.lock()))
         return false;
 
     return true;
@@ -174,15 +174,15 @@ static PHLMONITOR canvasHomeScreen(const PHLWINDOW& window) {
     return MONITOR ? MONITOR : WINDOW->m_monitor.lock();
 }
 
-bool CScrollOverview::shouldShowOverviewWindow(const PHLWINDOW& window) const {
+bool CCanvas::shouldShowOverviewWindow(const PHLWINDOW& window) const {
     return ::shouldShowOverviewWindow(window) && (canvasHomeScreen(window) == pMonitor.lock());
 }
 
 // The canvas a window is on, when that is another screen's than this one.
-CScrollOverview* CScrollOverview::otherCanvasOf(const PHLWINDOW& window) const {
+CCanvas* CCanvas::otherCanvasOf(const PHLWINDOW& window) const {
     if (!::shouldShowOverviewWindow(window) || shouldShowOverviewWindow(window))
         return nullptr;
-    auto* canvas = canvasOf(scrollOverviewForMonitor(canvasHomeScreen(window)));
+    auto* canvas = canvasOf(canvasForMonitor(canvasHomeScreen(window)));
     return canvas && canvas != this && !canvas->isClosing() ? canvas : nullptr;
 }
 
@@ -205,7 +205,7 @@ void unconstrainCanvasWindows() {
     }
 }
 
-bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
+bool CCanvas::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
 
     window      = getOverviewWindowToShow(window);
     auto TARGET = window ? window->layoutTarget() : nullptr;
@@ -217,14 +217,14 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
     // Only this screen's windows, or those of another screen with a canvas. A
     // canvas that is still being built is not on the list yet, so the check in
     // shouldShowOverviewWindow cannot do this alone.
-    if (window->m_monitor != pMonitor && !scrollOverviewForMonitor(window->m_monitor.lock()))
+    if (window->m_monitor != pMonitor && !canvasForMonitor(window->m_monitor.lock()))
         return false;
     if (!g_canvasNativeLayout.contains(window->metadata().stableID())) {
         captureCanvasTiling(window->m_workspace);
         g_canvasNativeLayout.emplace(window->metadata().stableID(), saveCanvasWindow(window));
     }
 
-    if (ScrollOverview::Config::getCanvasAutoFloat() && !TARGET->floating()) {
+    if (Hyprhome::Config::getCanvasAutoFloat() && !TARGET->floating()) {
         const auto RESULT = setCanvasFloating(window, true);
         if (!RESULT)
             return false;
@@ -242,8 +242,8 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
         TARGET->warpPositionSize();
         return true;
     }
-    if (placeNew && ScrollOverview::Config::getCanvasRememberLayout()) {
-        if (const auto HOME = SpatialOverview::Memory::claim(window, Time::steadyNow() < g_canvasMemoryRestoreUntil)) {
+    if (placeNew && Hyprhome::Config::getCanvasRememberLayout()) {
+        if (const auto HOME = Hyprhome::Memory::claim(window, Time::steadyNow() < g_canvasMemoryRestoreUntil)) {
             TARGET->rememberFloatingSize(HOME->size());
             TARGET->setPositionGlobal(*HOME);
             TARGET->warpPositionSize();
@@ -251,7 +251,7 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
             return true;
         }
     }
-    if (!placeNew || !ScrollOverview::Config::getCanvasAutoPlace()) {
+    if (!placeNew || !Hyprhome::Config::getCanvasAutoPlace()) {
         TARGET->warpPositionSize();
         return true;
     }
@@ -266,7 +266,7 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
 
     const auto  CENTERPX    = CBox{{}, MONITOR->m_size * MONITOR->m_scale}.middle();
     const auto  WORLDCENTER = overviewPointToGlobal(CENTERPX);
-    const float GAP         = sc<float>(ScrollOverview::Config::getCanvasPlacementGap());
+    const float GAP         = sc<float>(Hyprhome::Config::getCanvasPlacementGap());
     const float STEPX       = SIZE.x + GAP;
     const float STEPY       = SIZE.y + GAP;
     CBox        PLACEMENT{WORLDCENTER - SIZE / 2.F, SIZE};
@@ -315,7 +315,7 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
 
 // A window that something else moved onto this screen (a keybind, a script)
 // is still tiled under the canvas, where nobody sees it. Take it in.
-void CScrollOverview::adoptStrayWindows() {
+void CCanvas::adoptStrayWindows() {
     const auto MONITOR = pMonitor.lock();
     if (closing || g_canvasRestoring || g_canvasHandedDrag || !MONITOR || g_layoutManager->dragController()->target())
         return;
@@ -328,7 +328,7 @@ void CScrollOverview::adoptStrayWindows() {
     }
 }
 
-void CScrollOverview::seedCanvasWindows() {
+void CCanvas::seedCanvasWindows() {
 
     const std::vector<PHLWINDOW> WINDOWS{Desktop::windowState()->windows().begin(), Desktop::windowState()->windows().end()};
     g_canvasBuildingFor = pMonitor.lock().get();
@@ -337,7 +337,7 @@ void CScrollOverview::seedCanvasWindows() {
     g_canvasBuildingFor = nullptr;
 }
 
-bool CScrollOverview::placeWindowOnCanvasCell(int x, int y) {
+bool CCanvas::placeWindowOnCanvasCell(int x, int y) {
     checkpointCanvas();
     canvasPlacementFailure.clear();
     auto WINDOW = getOverviewWindowToShow(closeOnWindow.lock());
@@ -376,7 +376,7 @@ bool CScrollOverview::placeWindowOnCanvasCell(int x, int y) {
     if (WASTILED || SIZE.x <= 1.F || SIZE.y <= 1.F || SIZE.x > MONITOR->m_size.x * 0.9F || SIZE.y > MONITOR->m_size.y * 0.9F)
         SIZE = MONITOR->m_size * 0.55F;
 
-    const float GRID = sc<float>(ScrollOverview::Config::getCanvasGridSize());
+    const float GRID = sc<float>(Hyprhome::Config::getCanvasGridSize());
     auto        BOX  = snapCanvasWindowBox(CBox{MONITOR->m_position + Vector2D{sc<float>(x) * GRID, sc<float>(y) * GRID}, SIZE}, MONITOR);
     TARGET->rememberFloatingSize(BOX.size());
     TARGET->setPositionGlobal(BOX);
@@ -388,7 +388,7 @@ bool CScrollOverview::placeWindowOnCanvasCell(int x, int y) {
     return true;
 }
 
-const std::string& CScrollOverview::canvasPlacementError() const {
+const std::string& CCanvas::canvasPlacementError() const {
     return canvasPlacementFailure;
 }
 
@@ -403,7 +403,7 @@ void syncWorkspaceGeometry(const PHLWORKSPACE& workspace) {
     }
 }
 
-void CScrollOverview::noteWindowMovedHere(const PHLWINDOW& window) {
+void CCanvas::noteWindowMovedHere(const PHLWINDOW& window) {
     if (window)
         manageCanvasWindow(window, true);
     noteCanvasLayoutChanged();
@@ -443,9 +443,9 @@ bool canvasRehome(const PHLWINDOW& window, const PHLWORKSPACE& workspace) {
     moveCanvasWindowToWorkspace(window, workspace);
     if (!setCanvasFloating(window, FLOATING))
         return false;
-    for (const auto& overview : scrollOverviews()) {
+    for (const auto& overview : canvases()) {
         if (auto* canvas = canvasOf(overview); canvas && !canvas->isClosing())
-            canvas->noteWindowMovedHere(overview == scrollOverviewForMonitor(MONITOR) ? window : nullptr);
+            canvas->noteWindowMovedHere(overview == canvasForMonitor(MONITOR) ? window : nullptr);
     }
     return true;
 }

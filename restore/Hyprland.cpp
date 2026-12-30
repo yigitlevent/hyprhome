@@ -93,7 +93,7 @@ std::string Hyprland::moveCode(const std::string& address, const std::string& wo
 }
 
 std::string Hyprland::canvasCode(const std::string& action) {
-    return std::format("hl.plugin.spatialoverview._dispatch(\"canvas\", {})", lua(action));
+    return std::format("hl.plugin.hyprhome._dispatch(\"canvas\", {})", lua(action));
 }
 
 static std::string workspaceName(const Json& workspace) {
@@ -146,7 +146,7 @@ std::vector<Hyprland::Window> Hyprland::spots(const std::vector<Window>& all) {
 std::set<std::string> Hyprland::canvasWorkspaces() {
     std::set<std::string> screens, out;
     try {
-        const auto STATE = Json::parse(request("spatialoverview"));
+        const auto STATE = Json::parse(request("hyprhome"));
         for (const auto& screen : STATE["screens"].items())
             screens.insert(screen["monitor"].text());
     } catch (const Gone&) { throw; } catch (const std::runtime_error&) {

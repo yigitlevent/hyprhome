@@ -6,8 +6,8 @@ VERSION_HEADER = .build/PluginVersion.hpp
 VERSION_SCRIPT = scripts/generate-plugin-version.sh
 
 # OUT lets test builds land somewhere other than the path the desktop loads,
-# e.g. `make OUT=.build/dev/spatialoverview.so`.
-OUT ?= spatialoverview.so
+# e.g. `make OUT=.build/dev/hyprhome.so`.
+OUT ?= hyprhome.so
 OBJDIR = .build/obj
 
 SOURCES = $(shell find src -name '*.cpp')
@@ -20,7 +20,7 @@ ifeq ($(CXX),g++)
     EXTRA_FLAGS += -fno-gnu-unique
 endif
 
-.PHONY: all restore clean safe-unload test-tools FORCE
+.PHONY: all restore clean test-tools FORCE
 
 all: $(OBJECTS)
 	@mkdir -p $(dir $(OUT))
@@ -87,15 +87,5 @@ $(RESTORE): $(RESTORE_OBJECTS)
 	wayland-scanner private-code $(PROTOCOLS)/$*/$*.xml .build/restore/$*.c
 	$(CC) -c -O2 .build/restore/$*.c -o $@
 
-# Helper that install-live.sh loads to unload the running build safely.
-SAFE_UNLOAD = .build/safe-unload.so
-
-safe-unload: $(SAFE_UNLOAD)
-
-$(SAFE_UNLOAD): scripts/safe-unload.cpp
-	@mkdir -p $(dir $@)
-	$(CXX) -shared $(CXXFLAGS_ALL) $< -o $@.next
-	mv -f $@.next $@
-
 clean:
-	rm -rf $(OBJDIR) ./scrolloverview.so ./spatialoverview.so ./spatialoverview.so.next $(VERSION_HEADER) $(SAFE_UNLOAD)
+	rm -rf $(OBJDIR) .build/restore $(RESTORE) ./hyprhome.so ./hyprhome.so.next $(VERSION_HEADER)

@@ -5,7 +5,7 @@
 std::vector<std::vector<SCanvasSavedWindow>> g_canvasUndo;
 std::vector<std::vector<SCanvasSavedWindow>> g_canvasRedo;
 
-bool CScrollOverview::nudgeWindow(PHLWINDOW window, const Vector2D& direction, bool checkpoint) {
+bool CCanvas::nudgeWindow(PHLWINDOW window, const Vector2D& direction, bool checkpoint) {
     const auto MONITOR = pMonitor.lock();
     window             = getOverviewWindowToShow(window);
     const auto TARGET  = window ? window->layoutTarget() : nullptr;
@@ -14,7 +14,7 @@ bool CScrollOverview::nudgeWindow(PHLWINDOW window, const Vector2D& direction, b
 
     if (checkpoint)
         checkpointCanvas();
-    const float STEP = std::max(8, ScrollOverview::Config::getCanvasGridSize());
+    const float STEP = std::max(8, Hyprhome::Config::getCanvasGridSize());
     auto        BOX  = TARGET->position();
     BOX.translate(direction * STEP);
     TARGET->setPositionGlobal(BOX);
@@ -62,7 +62,7 @@ void applyCanvasSnapshot(const std::vector<SCanvasSavedWindow>& snapshot) {
     g_canvasRestoring = false;
 }
 
-void CScrollOverview::checkpointCanvas() {
+void CCanvas::checkpointCanvas() {
     if (g_canvasRestoring)
         return;
     if (g_canvasUndo.size() >= 30)
@@ -71,7 +71,7 @@ void CScrollOverview::checkpointCanvas() {
     g_canvasRedo.clear();
 }
 
-bool CScrollOverview::canvasRedo() {
+bool CCanvas::canvasRedo() {
     if (closing || g_canvasRedo.empty())
         return false;
     auto snapshot = std::move(g_canvasRedo.back());

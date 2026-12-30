@@ -11,7 +11,7 @@ static PHLWINDOWREF                   g_touchFullscreenWindow;
 static std::vector<SCanvasFullscreen> g_canvasFullscreenPending;
 static wl_event_source*               g_canvasFullscreenIdle     = nullptr;
 static bool                           g_canvasFullscreenApplying = false;
-static void                           canvasPlaceAfterFullscreen(const SCanvasFullscreen& entry, CScrollOverview* canvas, const PHLWINDOW& WINDOW, const PHLMONITOR& MONITOR);
+static void                           canvasPlaceAfterFullscreen(const SCanvasFullscreen& entry, CCanvas* canvas, const PHLWINDOW& WINDOW, const PHLMONITOR& MONITOR);
 
 bool canvasFullscreenWindow(const PHLWINDOW& window) {
     return window && std::ranges::any_of(g_canvasFullscreen, [&window](const auto& entry) { return entry.window.lock() == window; });
@@ -54,17 +54,17 @@ PHLMONITOR monitorAt(const Vector2D& point) {
 PHLMONITOR canvasScreenOf(const PHLWINDOW& window) {
     if (window->backend().isX11()) {
         if (const auto* SYNC = x11Sync(window, false); SYNC && SYNC->valid) {
-            if (const auto COVERS = SYNC->covers.lock(); COVERS && canvasOf(scrollOverviewForMonitor(COVERS)))
+            if (const auto COVERS = SYNC->covers.lock(); COVERS && canvasOf(canvasForMonitor(COVERS)))
                 return COVERS;
             const auto MONITOR = monitorAt(g_pXWaylandManager->xwaylandToWaylandCoords(SYNC->sent) + window->sizeAnimation()->goal() / 2.0);
-            if (MONITOR && canvasOf(scrollOverviewForMonitor(MONITOR)))
+            if (MONITOR && canvasOf(canvasForMonitor(MONITOR)))
                 return MONITOR;
         }
     }
     const auto CURSOR = g_pInputManager->getMouseCoordsInternal();
     PHLMONITOR chosen;
     double     best = 0.0;
-    for (const auto& overview : scrollOverviews()) {
+    for (const auto& overview : canvases()) {
         const auto* CANVAS  = canvasOf(overview);
         const auto  MONITOR = CANVAS ? CANVAS->canvasMonitor() : nullptr;
         if (!MONITOR)
@@ -83,7 +83,7 @@ PHLMONITOR canvasScreenOf(const PHLWINDOW& window) {
     if (chosen)
         return chosen;
     const auto OWN = window->m_monitor.lock();
-    return OWN && canvasOf(scrollOverviewForMonitor(OWN)) ? OWN : nullptr;
+    return OWN && canvasOf(canvasForMonitor(OWN)) ? OWN : nullptr;
 }
 
 // Restart a window's move and resize from `from` (in the coordinates its box
@@ -98,7 +98,7 @@ static void animateWindowFrom(const PHLWINDOW& window, const CBox& from) {
 }
 
 static void canvasFullscreenStepAside(const PHLWINDOW& window, const PHLMONITOR& monitor) {
-    auto* canvas = canvasOf(scrollOverviewForMonitor(monitor));
+    auto* canvas = canvasOf(canvasForMonitor(monitor));
     if (!canvas || canvas->isClosing())
         return;
 
@@ -134,9 +134,9 @@ static void canvasFullscreenComeBack(const SCanvasFullscreen& entry) {
     const auto WINDOW  = entry.window.lock();
     const auto MONITOR = entry.monitor.lock();
     const bool FOCUSED = WINDOW && Desktop::focusState()->window() == WINDOW;
-    if (!MONITOR || scrollOverviewForMonitor(MONITOR) || !openCanvasOverview(MONITOR))
+    if (!MONITOR || canvasForMonitor(MONITOR) || !openCanvasOverview(MONITOR))
         return;
-    auto* canvas = canvasOf(scrollOverviewForMonitor(MONITOR));
+    auto* canvas = canvasOf(canvasForMonitor(MONITOR));
     if (!canvas)
         return;
     const auto TARGET = validMapped(WINDOW) ? WINDOW->layoutTarget() : nullptr;
@@ -171,7 +171,7 @@ static void canvasFullscreenComeBack(const SCanvasFullscreen& entry) {
 }
 
 // Where a window that left fullscreen goes on its screen's canvas.
-static void canvasPlaceAfterFullscreen(const SCanvasFullscreen& entry, CScrollOverview* canvas, const PHLWINDOW& WINDOW, const PHLMONITOR& MONITOR) {
+static void canvasPlaceAfterFullscreen(const SCanvasFullscreen& entry, CCanvas* canvas, const PHLWINDOW& WINDOW, const PHLMONITOR& MONITOR) {
     const auto TARGET = WINDOW->layoutTarget();
     if (!TARGET)
         return;
@@ -239,7 +239,7 @@ static void canvasFullscreenCheck(void*) {
 // back, as your follow_mouse setting says: the pointer moving onto it focuses
 // that window.
 static void canvasFollowMouseOntoFullscreen() {
-    if (g_canvasFullscreen.empty() || g_userFollowMouse != 1 || scrollOverviews().empty())
+    if (g_canvasFullscreen.empty() || g_userFollowMouse != 1 || canvases().empty())
         return;
     const auto POS = g_pInputManager->getMouseCoordsInternal();
     for (const auto& entry : g_canvasFullscreen) {
@@ -256,11 +256,11 @@ static void canvasFollowMouseOntoFullscreen() {
 // the pointer comes onto a window, so focus moved by keyboard stays put.
 static void canvasFollowMouseBesideCanvas() {
     static PHLWINDOWREF lastHovered;
-    if (scrollOverviews().empty() || g_userFollowMouse != 1)
+    if (canvases().empty() || g_userFollowMouse != 1)
         return;
     const auto POS     = g_pInputManager->getMouseCoordsInternal();
     const auto MONITOR = State::monitorState()->query().vec(POS).run();
-    if (!MONITOR || scrollOverviewForMonitor(MONITOR) || canvasSteppedAside(MONITOR) || g_layoutManager->dragController()->target()) {
+    if (!MONITOR || canvasForMonitor(MONITOR) || canvasSteppedAside(MONITOR) || g_layoutManager->dragController()->target()) {
         lastHovered.reset();
         return;
     }
@@ -314,7 +314,7 @@ void canvasReclaimScreen(const PHLMONITOR& monitor) {
     const auto ENTRY  = *IT;
     const auto WINDOW = ENTRY.window.lock();
     g_canvasFullscreen.erase(IT);
-    auto* canvas = canvasOf(scrollOverviewForMonitor(monitor));
+    auto* canvas = canvasOf(canvasForMonitor(monitor));
     if (!canvas || !validMapped(WINDOW) || !Fullscreen::controller()->isFullscreen(WINDOW))
         return;
     g_canvasFullscreenApplying = true;

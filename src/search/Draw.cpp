@@ -15,7 +15,7 @@
 #include "search/Icons.hpp"
 
 // Shapes, text and icons drawn with cairo and pango.
-namespace SpatialOverview::Hud {
+namespace Hyprhome::Hud {
     namespace {
         cairo_surface_t* g_measureSurface = nullptr;
 

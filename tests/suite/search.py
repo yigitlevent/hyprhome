@@ -38,6 +38,18 @@ with Desk("search") as d:
 
     d.canvas("off all")
     check("the layout is untouched", same(before, d.places()), d.places())
+
+    # The key works without a canvas too: it opens one.
+    d.focus("editor")
+    d.input("mods", SUPER | CTRL, "sleep", 60, "key", "f", "sleep", 60, "mods", 0, "sleep", 900, "type", "some")
+    time.sleep(.6)
+    check("SUPER + CTRL + F opens the canvas and searches", d.state()["screens"] and d.state()["selected"] == "Some Song", d.state())
+    d.input("key", "Return")
+    time.sleep(.8)
+    check("and Enter goes there", d.focused() == "music", d.focused())
+    d.input("mods", SUPER | CTRL, "sleep", 60, "key", "g", "sleep", 60, "mods", 0)
+    time.sleep(1.2)
+    check("SUPER + CTRL + G closes it", not d.state()["screens"] and same(before, d.places()), d.state())
     d.open("events", 2, f"python3 {APPS}/events.py {log}")
     d.focus("events")
     d.input("type", "hi")

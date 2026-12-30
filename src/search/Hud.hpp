@@ -19,7 +19,7 @@ namespace Render {
 // selection. The palette and the screen-corner readouts are composed after
 // the lens in the final screen pass, so they stay flat and sharp; window
 // labels live in the world and are drawn under the lens with their windows.
-namespace SpatialOverview::Hud {
+namespace Hyprhome::Hud {
 
     struct STheme {
         CHyprColor  accent;   // the selected row, the caret, key names

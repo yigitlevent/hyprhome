@@ -13,7 +13,7 @@ static bool isWorkspaceScrolling(const PHLWORKSPACE& workspace) {
     return overviewScrollingAlgorithmForWorkspace(workspace) != nullptr;
 }
 
-size_t CScrollOverview::activeWorkspaceIndex() const {
+size_t CCanvas::activeWorkspaceIndex() const {
     for (size_t i = 0; i < images.size(); ++i) {
         if (images[i]->pWorkspace && images[i]->pWorkspace == startedOn)
             return i;
@@ -22,7 +22,7 @@ size_t CScrollOverview::activeWorkspaceIndex() const {
     return 0;
 }
 
-void CScrollOverview::rebuildWorkspaceImages() {
+void CCanvas::rebuildWorkspaceImages() {
     const auto selectedWorkspace = closeOnWindow ? closeOnWindow->m_workspace : startedOn;
     const auto selectedWindow    = closeOnWindow;
     const auto viewportWorkspace = viewportCurrentWorkspace < images.size() ? images[viewportCurrentWorkspace]->pWorkspace : startedOn;
@@ -64,7 +64,7 @@ void CScrollOverview::rebuildWorkspaceImages() {
     closeOnWindow = selectedWindow;
 }
 
-void CScrollOverview::seedRememberedSelections() {
+void CCanvas::seedRememberedSelections() {
     for (const auto& img : images) {
         if (!img->pWorkspace)
             continue;
@@ -85,7 +85,7 @@ void CScrollOverview::seedRememberedSelections() {
     }
 }
 
-void CScrollOverview::rememberSelection(PHLWINDOW window) {
+void CCanvas::rememberSelection(PHLWINDOW window) {
     window = getOverviewWindowToShow(window);
 
     if (!window || !window->m_workspace)
@@ -94,13 +94,13 @@ void CScrollOverview::rememberSelection(PHLWINDOW window) {
     rememberedSelection[workspaceIdOf(window->m_workspace)] = window;
 }
 
-void CScrollOverview::viewWorkspaceOf(const PHLWINDOW& window) {
+void CCanvas::viewWorkspaceOf(const PHLWINDOW& window) {
     const auto IT = std::ranges::find_if(images, [&window](const auto& image) { return image && image->pWorkspace == window->m_workspace; });
     if (IT != images.end())
         viewportCurrentWorkspace = IT - images.begin();
 }
 
-PHLWINDOW CScrollOverview::windowClosestToWorkspaceCenter(size_t workspaceIdx) const {
+PHLWINDOW CCanvas::windowClosestToWorkspaceCenter(size_t workspaceIdx) const {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || workspaceIdx >= images.size() || !images[workspaceIdx] || !images[workspaceIdx]->pWorkspace)
         return {};
@@ -134,8 +134,8 @@ PHLWINDOW CScrollOverview::windowClosestToWorkspaceCenter(size_t workspaceIdx) c
     return bestWindow;
 }
 
-void CScrollOverview::ensureCanvasKeyboardFocus(PHLWINDOW window) {
-    if (closing || activeScrollOverview().get() != this || !g_pSeatManager)
+void CCanvas::ensureCanvasKeyboardFocus(PHLWINDOW window) {
+    if (closing || activeCanvas().get() != this || !g_pSeatManager)
         return;
 
     window = getOverviewWindowToShow(window ? window : Desktop::focusState()->window());
@@ -149,7 +149,7 @@ void CScrollOverview::ensureCanvasKeyboardFocus(PHLWINDOW window) {
         g_pSeatManager->setKeyboardFocus(SURFACE);
 }
 
-bool CScrollOverview::selectOverviewWindow(PHLWINDOW window, bool syncFocus) {
+bool CCanvas::selectOverviewWindow(PHLWINDOW window, bool syncFocus) {
     if (!window)
         return false;
 
@@ -165,7 +165,7 @@ bool CScrollOverview::selectOverviewWindow(PHLWINDOW window, bool syncFocus) {
     return true;
 }
 
-bool CScrollOverview::selectWindowAtOverviewCursor(bool syncFocus) {
+bool CCanvas::selectWindowAtOverviewCursor(bool syncFocus) {
     lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
 
     PHLWINDOW window = windowAtOverviewCursor();
@@ -173,7 +173,7 @@ bool CScrollOverview::selectWindowAtOverviewCursor(bool syncFocus) {
     return selectOverviewWindow(window, syncFocus);
 }
 
-bool CScrollOverview::windowDispatcherAction(const std::string& action) {
+bool CCanvas::windowDispatcherAction(const std::string& action) {
     lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
 
     PHLWINDOW WINDOW = windowAtOverviewCursor();
@@ -193,7 +193,7 @@ bool CScrollOverview::windowDispatcherAction(const std::string& action) {
     return false;
 }
 
-void CScrollOverview::syncSelectionToViewport() {
+void CCanvas::syncSelectionToViewport() {
     // On the canvas desktop at 100% the selection follows focus; rebuilding
     // (a window changed workspace, a monitor changed) never moves focus.
 
@@ -250,11 +250,11 @@ void CScrollOverview::syncSelectionToViewport() {
     }
 
     closeOnWindow.reset();
-    if (activeScrollOverview().get() == this)
+    if (activeCanvas().get() == this)
         Desktop::focusState()->fullWindowFocus(nullptr, Desktop::FOCUS_REASON_DESKTOP_STATE_CHANGE);
 }
 
-void CScrollOverview::canvasAdoptFocus(const PHLWINDOW& window) {
+void CCanvas::canvasAdoptFocus(const PHLWINDOW& window) {
     if (!shouldShowOverviewWindow(window))
         return;
     closeOnWindow = window;
@@ -262,14 +262,14 @@ void CScrollOverview::canvasAdoptFocus(const PHLWINDOW& window) {
     syncFocusedSelection();
 }
 
-void CScrollOverview::syncFocusedSelection() {
+void CCanvas::syncFocusedSelection() {
     const auto window = getOverviewWindowToShow(closeOnWindow.lock());
     if (!shouldShowOverviewWindow(window))
         return;
 
     closeOnWindow = window;
 
-    if (activeScrollOverview().get() != this)
+    if (activeCanvas().get() != this)
         return;
 
     if (Desktop::focusState()->window() == window && window->m_workspace == pMonitor->m_activeWorkspace) {
@@ -285,7 +285,7 @@ void CScrollOverview::syncFocusedSelection() {
     ensureCanvasKeyboardFocus(window);
 }
 
-void CScrollOverview::redrawAll(bool forcelowres) {
+void CCanvas::redrawAll(bool forcelowres) {
     rebuildWorkspaceImages();
     seedRememberedSelections();
 

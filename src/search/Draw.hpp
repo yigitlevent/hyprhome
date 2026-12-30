@@ -8,7 +8,7 @@
 #include <optional>
 #include <pango/pangocairo.h>
 
-namespace SpatialOverview::Hud {
+namespace Hyprhome::Hud {
     extern STheme   g_theme;
     extern uint64_t g_frame;
 

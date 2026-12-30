@@ -39,14 +39,14 @@ typedef void (*origElementDrawTex)(void*, Render::CRenderContext&, WP<CTexPassEl
 bool                 renderingOverview = false;
 static bool          damageFromSurface = false;
 static PHLMONITORREF renderingOverviewMonitor;
-static bool          g_scrollOverviewHooksActive = false;
+static bool          g_canvasHooksActive = false;
 
 void notifyFailure(const std::string& reason) {
-    HyprlandAPI::addNotification(SCROLLOVERVIEW_HANDLE, "[spatialoverview] Failure in initialization: " + reason, CHyprColor{1.0, 0.2, 0.2, 1.0}, 5000);
+    HyprlandAPI::addNotification(HYPRHOME_HANDLE, "[hyprhome] Failure in initialization: " + reason, CHyprColor{1.0, 0.2, 0.2, 1.0}, 5000);
 }
 
-bool ensureScrollOverviewHooks() {
-    if (g_scrollOverviewHooksActive)
+bool ensureCanvasHooks() {
+    if (g_canvasHooksActive)
         return true;
 
     bool success = g_pScrollRenderWorkspaceHook->hook();
@@ -67,16 +67,16 @@ bool ensureScrollOverviewHooks() {
     success      = success && g_pX11ConfigureRequestHook->hook();
 
     if (!success) {
-        disableScrollOverviewHooks();
+        disableCanvasHooks();
         notifyFailure("Failed enabling overview hooks (is other overview plugin enabled?)");
         return false;
     }
 
-    g_scrollOverviewHooksActive = true;
+    g_canvasHooksActive = true;
     return true;
 }
 
-void disableScrollOverviewHooks() {
+void disableCanvasHooks() {
     if (g_pX11ConfigureRequestHook)
         g_pX11ConfigureRequestHook->unhook();
     if (g_pWarpCursorHook)
@@ -110,11 +110,11 @@ void disableScrollOverviewHooks() {
     if (g_pScrollRenderWorkspaceHook)
         g_pScrollRenderWorkspaceHook->unhook();
 
-    g_scrollOverviewHooksActive = false;
+    g_canvasHooksActive = false;
 }
 
 static void hkScheduleFrame(void* thisptr, Aquamarine::IOutput::scheduleFrameReason reason) {
-    const auto OVERVIEW = scrollOverviewForMonitor(sc<Monitor::CMonitor*>(thisptr)->m_self.lock());
+    const auto OVERVIEW = canvasForMonitor(sc<Monitor::CMonitor*>(thisptr)->m_self.lock());
     if (OVERVIEW) {
         using enum Aquamarine::IOutput::scheduleFrameReason;
 
@@ -130,36 +130,36 @@ static void hkScheduleFrame(void* thisptr, Aquamarine::IOutput::scheduleFrameRea
 
 //
 static void hkRenderWorkspace(void* thisptr, Render::CRenderContext& ctx, PHLMONITOR pMonitor, PHLWORKSPACE pWorkspace, const Time::steady_tp& now, const CBox& geometry) {
-    const auto OVERVIEW = scrollOverviewForMonitor(pMonitor);
+    const auto OVERVIEW = canvasForMonitor(pMonitor);
     if (!OVERVIEW || renderingOverview)
         rc<origRenderWorkspace>(g_pScrollRenderWorkspaceHook->m_original)(thisptr, ctx, pMonitor, pWorkspace, now, geometry);
     else {
         const bool PREVRENDERINGOVERVIEW = renderingOverview;
         const auto PREVRENDERINGMONITOR  = renderingOverviewMonitor;
-        const auto PREVOVERVIEW          = g_pScrollOverview;
+        const auto PREVOVERVIEW          = g_activeCanvas;
         renderingOverview                = true;
         renderingOverviewMonitor         = pMonitor;
-        g_pScrollOverview                = OVERVIEW;
+        g_activeCanvas                   = OVERVIEW;
         OVERVIEW->render();
-        g_pScrollOverview        = PREVOVERVIEW;
+        g_activeCanvas           = PREVOVERVIEW;
         renderingOverviewMonitor = PREVRENDERINGMONITOR;
         renderingOverview        = PREVRENDERINGOVERVIEW;
     }
 }
 
 static void hkDamageSurface(void* thisptr, SP<CWLSurfaceResource> surface, double x, double y, double scale) {
-    const bool HANDLED = scrollOverviews().empty() || std::ranges::any_of(scrollOverviews(), [](const auto& overview) { return overview && overview->blockDamageReporting; }) ||
-        std::ranges::all_of(scrollOverviews(), [&surface](const auto& overview) { return !overview || overview->shouldHandleSurfaceDamage(surface); });
+    const bool HANDLED = canvases().empty() || std::ranges::any_of(canvases(), [](const auto& overview) { return overview && overview->blockDamageReporting; }) ||
+        std::ranges::all_of(canvases(), [&surface](const auto& overview) { return !overview || overview->shouldHandleSurfaceDamage(surface); });
     if (HANDLED) {
         const bool PREVDAMAGEFROMSURFACE = damageFromSurface;
-        damageFromSurface                = !scrollOverviews().empty();
+        damageFromSurface                = !canvases().empty();
         rc<origDamageSurface>(g_pScrollDamageSurfaceHook->m_original)(thisptr, surface, x, y, scale);
         damageFromSurface = PREVDAMAGEFROMSURFACE;
     }
 }
 
 static void hkSendFrameEventsToWorkspace(void* thisptr, PHLMONITOR monitor, PHLWORKSPACE workspace, const Time::steady_tp& now) {
-    if (scrollOverviewForMonitor(monitor))
+    if (canvasForMonitor(monitor))
         return;
 
     rc<origSendFrameEventsToWorkspace>(g_pScrollSendFrameEventsHook->m_original)(thisptr, monitor, workspace, now);
@@ -168,7 +168,7 @@ static void hkSendFrameEventsToWorkspace(void* thisptr, PHLMONITOR monitor, PHLW
 static void hkSurfaceFrame(void* thisptr, const Time::steady_tp& now) {
     const auto SURFACE = sc<CWLSurfaceResource*>(thisptr)->m_self.lock();
 
-    if (std::ranges::any_of(scrollOverviews(), [&SURFACE, &now](const auto& overview) { return overview && !overview->shouldAllowSurfaceFrame(SURFACE, now); }))
+    if (std::ranges::any_of(canvases(), [&SURFACE, &now](const auto& overview) { return overview && !overview->shouldAllowSurfaceFrame(SURFACE, now); }))
         return;
 
     rc<origSurfaceFrame>(g_pScrollSurfaceFrameHook->m_original)(thisptr, now);
@@ -266,7 +266,7 @@ static void hkElementDrawTex(void* thisptr, Render::CRenderContext& ctx, WP<CTex
 }
 
 // Title-bar drags of apps that draw their own (xdg move/resize requests) run
-// as canvas drags; see CScrollOverview::beginClientWindowGesture. Hyprland
+// as canvas drags; see CCanvas::beginClientWindowGesture. Hyprland
 // inlines the request handlers, so the drag start is where to catch them.
 typedef void (*origBeginDragTarget)(void*, SP<Layout::ITarget>, eMouseBindMode, std::optional<Layout::eRectCorner>, bool);
 static void hkBeginDragTarget(void* thisptr, SP<Layout::ITarget> target, eMouseBindMode mode, std::optional<Layout::eRectCorner> edge, bool exclusiveGrab) {
@@ -283,7 +283,7 @@ static void hkBeginDragTarget(void* thisptr, SP<Layout::ITarget> target, eMouseB
 // canvasWindowBleedsOnto.
 typedef bool (*origVisibleOnMonitor)(Desktop::View::CWindowPresentation*, PHLMONITOR);
 static bool hkVisibleOnMonitor(Desktop::View::CWindowPresentation* thisptr, PHLMONITOR monitor) {
-    if (!scrollOverviews().empty() && canvasWindowBleedsOnto(thisptr->m_window.m_self.lock(), monitor))
+    if (!canvases().empty() && canvasWindowBleedsOnto(thisptr->m_window.m_self.lock(), monitor))
         return false;
     return rc<origVisibleOnMonitor>(g_pVisibleOnMonitorHook->m_original)(thisptr, monitor);
 }
@@ -291,7 +291,7 @@ static bool hkVisibleOnMonitor(Desktop::View::CWindowPresentation* thisptr, PHLM
 typedef PHLWINDOW (*origWindowAt)(const Desktop::CViewHitTester*, const Vector2D&, uint16_t, PHLWINDOW);
 static PHLWINDOW hkWindowAt(const Desktop::CViewHitTester* thisptr, const Vector2D& pos, uint16_t properties, PHLWINDOW ignore) {
     const auto WINDOW = rc<origWindowAt>(g_pWindowAtHook->m_original)(thisptr, pos, properties, ignore);
-    if (!WINDOW || scrollOverviews().empty())
+    if (!WINDOW || canvases().empty())
         return WINDOW;
     const auto MONITOR = State::monitorState()->query().vec(pos).run();
     if (!canvasWindowBleedsOnto(WINDOW, MONITOR) || !MONITOR->m_activeWorkspace)
@@ -312,7 +312,7 @@ static void hkX11Configure(void* thisptr, const CBox& box) {
 typedef void (*origWarpCursor)(void*, bool);
 static void hkWarpCursor(void* thisptr, bool force) {
     const auto WINDOW = sc<Desktop::View::CWindow*>(thisptr)->m_self.lock();
-    for (const auto& overview : scrollOverviews()) {
+    for (const auto& overview : canvases()) {
         if (const auto* CANVAS = canvasOf(overview); CANVAS && !CANVAS->isClosing() && CANVAS->shouldShowOverviewWindow(WINDOW))
             return;
     }
@@ -356,7 +356,7 @@ static void hkPopupReposition(void* thisptr) {
 
 static void hkAddDamageA(void* thisptr, const CBox& box) {
     const auto PMONITOR = sc<Monitor::CMonitor*>(thisptr);
-    const auto OVERVIEW = scrollOverviewForMonitor(PMONITOR->m_self.lock());
+    const auto OVERVIEW = canvasForMonitor(PMONITOR->m_self.lock());
 
     if (OVERVIEW && renderingOverviewMonitor.lock() == PMONITOR->m_self.lock() && !damageFromSurface && OVERVIEW->shouldSuppressRenderDamage()) {
         return;
@@ -373,7 +373,7 @@ static void hkAddDamageA(void* thisptr, const CBox& box) {
 
 static void hkAddDamageB(void* thisptr, const pixman_region32_t* rg) {
     const auto PMONITOR = sc<Monitor::CMonitor*>(thisptr);
-    const auto OVERVIEW = scrollOverviewForMonitor(PMONITOR->m_self.lock());
+    const auto OVERVIEW = canvasForMonitor(PMONITOR->m_self.lock());
 
     if (OVERVIEW && renderingOverviewMonitor.lock() == PMONITOR->m_self.lock() && !damageFromSurface && OVERVIEW->shouldSuppressRenderDamage()) {
         return;
@@ -390,10 +390,10 @@ static void hkAddDamageB(void* thisptr, const pixman_region32_t* rg) {
 
 // Helper function to find a function by name and ensure it contains one of the requested substrings in its demangled name (to disambiguate overloads).
 static void* findFnOrThrow(const std::string& name, std::initializer_list<std::string_view> demangledNeedles) {
-    auto fns = HyprlandAPI::findFunctionsByName(SCROLLOVERVIEW_HANDLE, name);
+    auto fns = HyprlandAPI::findFunctionsByName(HYPRHOME_HANDLE, name);
     if (fns.empty()) {
         notifyFailure(std::format("no fns for hook {}", name));
-        throw std::runtime_error(std::format("[spatialoverview] No fns for hook {}", name));
+        throw std::runtime_error(std::format("[hyprhome] No fns for hook {}", name));
     }
 
     if (demangledNeedles.size() == 0 || (demangledNeedles.size() == 1 && demangledNeedles.begin()->empty()))
@@ -412,12 +412,12 @@ static void* findFnOrThrow(const std::string& name, std::initializer_list<std::s
 
     if (matches.empty()) {
         notifyFailure(std::format("no matching overload for hook {}", name));
-        throw std::runtime_error(std::format("[spatialoverview] No matching overload for hook {}", name));
+        throw std::runtime_error(std::format("[hyprhome] No matching overload for hook {}", name));
     }
 
     if (matches.size() > 1) {
         notifyFailure(std::format("ambiguous overload for hook {} ({} matches)", name, matches.size()));
-        throw std::runtime_error(std::format("[spatialoverview] Ambiguous overload for hook {}", name));
+        throw std::runtime_error(std::format("[hyprhome] Ambiguous overload for hook {}", name));
     }
 
     return matches[0].address;
@@ -425,54 +425,50 @@ static void* findFnOrThrow(const std::string& name, std::initializer_list<std::s
 
 void createHooks() {
     g_pScrollRenderWorkspaceHook = HyprlandAPI::createFunctionHook(
-        SCROLLOVERVIEW_HANDLE, findFnOrThrow("renderWorkspace", {"IHyprRenderer::renderWorkspace(Render::CRenderContext&, Hyprutils::Memory::CSharedPointer<Monitor::CMonitor>"}),
+        HYPRHOME_HANDLE, findFnOrThrow("renderWorkspace", {"IHyprRenderer::renderWorkspace(Render::CRenderContext&, Hyprutils::Memory::CSharedPointer<Monitor::CMonitor>"}),
         rc<void*>(hkRenderWorkspace));
 
     g_pScrollScheduleFrameHook = HyprlandAPI::createFunctionHook(
-        SCROLLOVERVIEW_HANDLE, findFnOrThrow("_ZN7Monitor8CMonitor13scheduleFrameEN10Aquamarine7IOutput19scheduleFrameReasonE", {""}), rc<void*>(hkScheduleFrame));
+        HYPRHOME_HANDLE, findFnOrThrow("_ZN7Monitor8CMonitor13scheduleFrameEN10Aquamarine7IOutput19scheduleFrameReasonE", {""}), rc<void*>(hkScheduleFrame));
 
     g_pScrollDamageSurfaceHook = HyprlandAPI::createFunctionHook(
-        SCROLLOVERVIEW_HANDLE, findFnOrThrow("damageSurface", {"CHyprRenderer::damageSurface(", "IHyprRenderer::damageSurface("}), rc<void*>(hkDamageSurface));
+        HYPRHOME_HANDLE, findFnOrThrow("damageSurface", {"CHyprRenderer::damageSurface(", "IHyprRenderer::damageSurface("}), rc<void*>(hkDamageSurface));
 
     g_pScrollSendFrameEventsHook = HyprlandAPI::createFunctionHook(
-        SCROLLOVERVIEW_HANDLE, findFnOrThrow("sendFrameEventsToWorkspace", {"CHyprRenderer::sendFrameEventsToWorkspace(", "IHyprRenderer::sendFrameEventsToWorkspace("}),
+        HYPRHOME_HANDLE, findFnOrThrow("sendFrameEventsToWorkspace", {"CHyprRenderer::sendFrameEventsToWorkspace(", "IHyprRenderer::sendFrameEventsToWorkspace("}),
         rc<void*>(hkSendFrameEventsToWorkspace));
 
     g_pScrollSurfaceFrameHook = HyprlandAPI::createFunctionHook(
-        SCROLLOVERVIEW_HANDLE, findFnOrThrow("_ZN18CWLSurfaceResource5frameERKNSt6chrono10time_pointINS0_3_V212steady_clockENS0_8durationIlSt5ratioILl1ELl1000000000EEEEEE", {""}),
+        HYPRHOME_HANDLE, findFnOrThrow("_ZN18CWLSurfaceResource5frameERKNSt6chrono10time_pointINS0_3_V212steady_clockENS0_8durationIlSt5ratioILl1ELl1000000000EEEEEE", {""}),
         rc<void*>(hkSurfaceFrame));
 
-    g_pScrollAddDamageHookB =
-        HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("addDamageEPK15pixman_region32", {"CMonitor::addDamage"}), rc<void*>(hkAddDamageB));
+    g_pScrollAddDamageHookB = HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("addDamageEPK15pixman_region32", {"CMonitor::addDamage"}), rc<void*>(hkAddDamageB));
 
     g_pScrollAddDamageHookA =
-        HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("_ZN7Monitor8CMonitor9addDamageERKN9Hyprutils4Math4CBoxE", {""}), rc<void*>(hkAddDamageA));
+        HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("_ZN7Monitor8CMonitor9addDamageERKN9Hyprutils4Math4CBoxE", {""}), rc<void*>(hkAddDamageA));
 
     g_pScrollDrawTexHook = HyprlandAPI::createFunctionHook(
-        SCROLLOVERVIEW_HANDLE, findFnOrThrow("draw", {"CGLElementRenderer::draw(Render::CRenderContext&, Hyprutils::Memory::CWeakPointer<CTexPassElement>"}), rc<void*>(hkDrawTex));
+        HYPRHOME_HANDLE, findFnOrThrow("draw", {"CGLElementRenderer::draw(Render::CRenderContext&, Hyprutils::Memory::CWeakPointer<CTexPassElement>"}), rc<void*>(hkDrawTex));
 
     g_pScrollElementDrawTexHook = HyprlandAPI::createFunctionHook(
-        SCROLLOVERVIEW_HANDLE, findFnOrThrow("drawTex", {"IElementRenderer::drawTex(Render::CRenderContext&, Hyprutils::Memory::CWeakPointer<CTexPassElement>"}),
+        HYPRHOME_HANDLE, findFnOrThrow("drawTex", {"IElementRenderer::drawTex(Render::CRenderContext&, Hyprutils::Memory::CWeakPointer<CTexPassElement>"}),
         rc<void*>(hkElementDrawTex));
 
-    g_pBeginDragTargetHook =
-        HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("beginDragTarget", {"CLayoutManager::beginDragTarget("}), rc<void*>(hkBeginDragTarget));
+    g_pBeginDragTargetHook = HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("beginDragTarget", {"CLayoutManager::beginDragTarget("}), rc<void*>(hkBeginDragTarget));
 
     g_pVisibleOnMonitorHook =
-        HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("visibleOnMonitor", {"CWindowPresentation::visibleOnMonitor("}), rc<void*>(hkVisibleOnMonitor));
-    g_pWindowAtHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("windowAt", {"CViewHitTester::windowAt("}), rc<void*>(hkWindowAt));
+        HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("visibleOnMonitor", {"CWindowPresentation::visibleOnMonitor("}), rc<void*>(hkVisibleOnMonitor));
+    g_pWindowAtHook = HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("windowAt", {"CViewHitTester::windowAt("}), rc<void*>(hkWindowAt));
 
-    g_pX11ConfigureHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("configure", {"CXWaylandSurface::configure("}), rc<void*>(hkX11Configure));
-    g_pWarpCursorHook   = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("warpCursor", {"CWindow::warpCursor("}), rc<void*>(hkWarpCursor));
+    g_pX11ConfigureHook = HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("configure", {"CXWaylandSurface::configure("}), rc<void*>(hkX11Configure));
+    g_pWarpCursorHook   = HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("warpCursor", {"CWindow::warpCursor("}), rc<void*>(hkWarpCursor));
     g_pX11ConfigureRequestHook =
-        HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("onConfigureRequest", {"CWindow::onConfigureRequest("}), rc<void*>(hkX11ConfigureRequest));
+        HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("onConfigureRequest", {"CWindow::onConfigureRequest("}), rc<void*>(hkX11ConfigureRequest));
 
-    g_pX11ClientMessageHook =
-        HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("handleClientMessage", {"CXWM::handleClientMessage("}), rc<void*>(hkX11ClientMessage));
+    g_pX11ClientMessageHook = HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("handleClientMessage", {"CXWM::handleClientMessage("}), rc<void*>(hkX11ClientMessage));
     if (!g_pX11ClientMessageHook || !g_pX11ClientMessageHook->hook())
-        Log::logger->log(Log::WARN, "[spatialoverview] could not hook X11 client messages; X11 apps flashing for attention may leave fullscreen");
+        Log::logger->log(Log::WARN, "[hyprhome] could not hook X11 client messages; X11 apps flashing for attention may leave fullscreen");
 
     // Popups of canvas windows are kept on screen as the canvas shows them.
-    g_pPopupRepositionHook =
-        HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("reposition", {"Desktop::View::CPopup::reposition()"}), rc<void*>(hkPopupReposition));
+    g_pPopupRepositionHook = HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("reposition", {"Desktop::View::CPopup::reposition()"}), rc<void*>(hkPopupReposition));
 }

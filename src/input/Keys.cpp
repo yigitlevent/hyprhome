@@ -86,8 +86,8 @@ static std::string navigatorKeyText(const IKeyboard::SKeyEvent& event) {
     return text;
 }
 
-bool CScrollOverview::handleNavigatorKey(const IKeyboard::SKeyEvent& event, uint32_t keysym, Input::ModifierMask mods) {
-    namespace Navigator = SpatialOverview::Navigator;
+bool CCanvas::handleNavigatorKey(const IKeyboard::SKeyEvent& event, uint32_t keysym, Input::ModifierMask mods) {
+    namespace Navigator = Hyprhome::Navigator;
 
     if (event.state != WL_KEYBOARD_KEY_STATE_PRESSED)
         return false;
@@ -99,7 +99,7 @@ bool CScrollOverview::handleNavigatorKey(const IKeyboard::SKeyEvent& event, uint
         Navigator::markConsumed(event.keycode);
         return true;
     }
-    if (event.state != WL_KEYBOARD_KEY_STATE_PRESSED || !Navigator::isOpen() || !ScrollOverview::Config::getNavigatorEnabled())
+    if (event.state != WL_KEYBOARD_KEY_STATE_PRESSED || !Navigator::isOpen() || !Hyprhome::Config::getNavigatorEnabled())
         return false;
     if (isModifierKeysym(keysym))
         return false;
@@ -139,26 +139,26 @@ bool CScrollOverview::handleNavigatorKey(const IKeyboard::SKeyEvent& event, uint
     return true;
 }
 
-bool CScrollOverview::tunerKeyAction(uint32_t keysym, Input::ModifierMask mods, const std::string& text) {
-    namespace Navigator = SpatialOverview::Navigator;
+bool CCanvas::tunerKeyAction(uint32_t keysym, Input::ModifierMask mods, const std::string& text) {
+    namespace Navigator = Hyprhome::Navigator;
     auto&      STATE    = Navigator::state();
     const bool CTRL{mods & Input::HL_MODIFIER_CTRL};
     const bool SHIFT{mods & Input::HL_MODIFIER_SHIFT};
 
-    const auto selected = [&]() -> const SpatialOverview::Tuning::SParam* {
+    const auto selected = [&]() -> const Hyprhome::Tuning::SParam* {
         if (STATE.tunerResults.empty())
             return nullptr;
-        return &SpatialOverview::Tuning::params()[STATE.tunerResults[std::clamp(STATE.tunerSelected, 0, sc<int>(STATE.tunerResults.size()) - 1)]];
+        return &Hyprhome::Tuning::params()[STATE.tunerResults[std::clamp(STATE.tunerSelected, 0, sc<int>(STATE.tunerResults.size()) - 1)]];
     };
     // Settings reach every output (the lens, the grid, the wallpaper), so
     // every canvas redraws.
     const auto redraw = [&](bool changed) {
         if (changed) {
-            for (const auto& overview : scrollOverviews())
+            for (const auto& overview : canvases())
                 overview->damage();
             // The zoomed-out level is seen best by going there.
             if (const auto* PARAM = selected(); PARAM && std::string_view{PARAM->key} == "canvas:initial_zoom") {
-                *scale = sc<float>(SpatialOverview::Tuning::number("canvas:initial_zoom"));
+                *scale = sc<float>(Hyprhome::Tuning::number("canvas:initial_zoom"));
                 markBlurDirty();
             }
         }
@@ -188,9 +188,9 @@ bool CScrollOverview::tunerKeyAction(uint32_t keysym, Input::ModifierMask mods, 
         case XKB_KEY_KP_Enter: {
             // Switches flip and choices cycle; on anything else Enter is done.
             const auto* PARAM = selected();
-            const bool  BOOL  = PARAM && PARAM->kind == SpatialOverview::Tuning::EKind::BOOL;
+            const bool  BOOL  = PARAM && PARAM->kind == Hyprhome::Tuning::EKind::BOOL;
             if (PARAM && (BOOL || !PARAM->choices.empty()))
-                return redraw(Navigator::tunerAdjust(BOOL && SpatialOverview::Tuning::get(*PARAM) >= 0.5 ? -1.0 : 1.0));
+                return redraw(Navigator::tunerAdjust(BOOL && Hyprhome::Tuning::get(*PARAM) >= 0.5 ? -1.0 : 1.0));
             Navigator::closeTuner();
             return redraw(false);
         }
@@ -212,8 +212,8 @@ bool CScrollOverview::tunerKeyAction(uint32_t keysym, Input::ModifierMask mods, 
     return false;
 }
 
-bool CScrollOverview::navigatorKeyAction(uint32_t keysym, Input::ModifierMask mods, const std::string& text, bool repeat) {
-    namespace Navigator = SpatialOverview::Navigator;
+bool CCanvas::navigatorKeyAction(uint32_t keysym, Input::ModifierMask mods, const std::string& text, bool repeat) {
+    namespace Navigator = Hyprhome::Navigator;
     if (!Navigator::isOpen() || closing)
         return false;
 
@@ -416,30 +416,30 @@ bool CScrollOverview::navigatorKeyAction(uint32_t keysym, Input::ModifierMask mo
     return false;
 }
 
-void CScrollOverview::onKeyboardKey(const IKeyboard::SKeyEvent& event, Event::SCallbackInfo& info) {
+void CCanvas::onKeyboardKey(const IKeyboard::SKeyEvent& event, Event::SCallbackInfo& info) {
     const auto KEYSYM = getOverviewKeysym(event);
     if (sessionLocked()) {
-        SpatialOverview::Navigator::stopRepeat();
+        Hyprhome::Navigator::stopRepeat();
         return;
     }
 
     // Release bookkeeping is global: it must happen even if the press was
     // handled by another output's canvas or a panel has taken focus since.
     if (event.state == WL_KEYBOARD_KEY_STATE_RELEASED) {
-        SpatialOverview::Navigator::stopRepeat(event.keycode);
-        if ((KEYSYM == XKB_KEY_Alt_L || KEYSYM == XKB_KEY_Alt_R || KEYSYM == XKB_KEY_Meta_L || KEYSYM == XKB_KEY_Meta_R) && SpatialOverview::Navigator::isOpen() &&
-            SpatialOverview::Navigator::state().switcher) {
+        Hyprhome::Navigator::stopRepeat(event.keycode);
+        if ((KEYSYM == XKB_KEY_Alt_L || KEYSYM == XKB_KEY_Alt_R || KEYSYM == XKB_KEY_Meta_L || KEYSYM == XKB_KEY_Meta_R) && Hyprhome::Navigator::isOpen() &&
+            Hyprhome::Navigator::state().switcher) {
             if (auto* canvas = activeCanvasOverview())
                 canvas->finishSwitcher();
         }
-        if (SpatialOverview::Navigator::takeConsumed(event.keycode)) {
+        if (Hyprhome::Navigator::takeConsumed(event.keycode)) {
             info.cancelled = true;
             return;
         }
     } else if (event.state == WL_KEYBOARD_KEY_STATE_PRESSED)
-        SpatialOverview::Navigator::takeConsumed(event.keycode); // a fresh press means its old release was lost
+        Hyprhome::Navigator::takeConsumed(event.keycode); // a fresh press means its old release was lost
 
-    if (closing || activeScrollOverview().get() != this)
+    if (closing || activeCanvas().get() != this)
         return;
 
     if (isTopLayerFocused(pMonitor.lock()))
@@ -458,7 +458,7 @@ void CScrollOverview::onKeyboardKey(const IKeyboard::SKeyEvent& event, Event::SC
         return;
     }
 
-    if (ScrollOverview::Config::getCanvasSpacePan() && KEYSYM == XKB_KEY_space) {
+    if (Hyprhome::Config::getCanvasSpacePan() && KEYSYM == XKB_KEY_space) {
         spacePanHeld   = event.state == WL_KEYBOARD_KEY_STATE_PRESSED;
         info.cancelled = true;
         if (!spacePanHeld && scrollingPanPointerDown)

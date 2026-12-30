@@ -138,7 +138,7 @@ void setCanvasTiling(const PHLWORKSPACE& workspace, const SCanvasTile& tiling) {
     const auto MONITOR = workspace->m_monitor.lock();
     if (IT != g_canvasNativeTiling.end())
         IT->root = tiling;
-    else if (MONITOR && (scrollOverviewForMonitor(MONITOR) || canvasSteppedAside(MONITOR)))
+    else if (MONITOR && (canvasForMonitor(MONITOR) || canvasSteppedAside(MONITOR)))
         g_canvasNativeTiling.push_back({workspace, tiling});
     else
         restoreCanvasTiling(workspace, tiling);
@@ -155,7 +155,7 @@ void restoreCanvasNativeLayout(const PHLMONITOR& only) {
     std::vector<typename std::decay_t<decltype(g_canvasNativeLayout)>::value_type*> order;
     const auto                                                                      stillOnCanvas = [&only](const PHLWORKSPACE& workspace) {
         const auto MONITOR = workspace ? workspace->m_monitor.lock() : nullptr;
-        return only && MONITOR && MONITOR != only && (scrollOverviewForMonitor(MONITOR) || canvasSteppedAside(MONITOR));
+        return only && MONITOR && MONITOR != only && (canvasForMonitor(MONITOR) || canvasSteppedAside(MONITOR));
     };
     for (auto& entry : g_canvasNativeLayout) {
         const auto HOME = entry.second.workspace.lock();

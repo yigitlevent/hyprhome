@@ -3,7 +3,7 @@
 // SUPER + arrows: the nearest window that way, on the canvas and from one
 // screen to the next.
 
-bool CScrollOverview::moveSelection(const std::string& direction) {
+bool CCanvas::moveSelection(const std::string& direction) {
     const bool MOVINGLEFT  = direction == "left";
     const bool MOVINGRIGHT = direction == "right";
     const bool MOVINGUP    = direction == "up";
@@ -70,7 +70,7 @@ bool CScrollOverview::moveSelection(const std::string& direction) {
         if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || WINDOW == CURRENT || !visited.emplace(WINDOW.get()).second)
             continue;
         // While searching, arrows move between the windows that match.
-        if (!SpatialOverview::Navigator::isMatch(WINDOW))
+        if (!Hyprhome::Navigator::isMatch(WINDOW))
             continue;
 
         if (!CURRENT) {
@@ -118,7 +118,7 @@ bool CScrollOverview::moveSelection(const std::string& direction) {
         Desktop::focusState()->rawMonitorFocus(MONITOR);
 
     *viewOffset = canvasCameraOffsetFor(bestCandidate, scale->goal(), true);
-    SpatialOverview::Navigator::selectWindow(bestCandidate);
+    Hyprhome::Navigator::selectWindow(bestCandidate);
     markBlurDirty();
 
     damage();
@@ -146,14 +146,14 @@ static PHLMONITOR screenBeside(const PHLMONITOR& from, const std::string& direct
 }
 
 // Where a window is seen: on a canvas that is not where Hyprland has it.
-static CBox seenBox(const PHLWINDOW& window, CScrollOverview* canvas) {
+static CBox seenBox(const PHLWINDOW& window, CCanvas* canvas) {
     return canvas ? canvas->canvasDrawnGlobalBox(window) : window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_GOAL);
 }
 
 // To the window on the next screen that is nearest as you see it, or to the
 // screen itself when it is empty.
 static bool crossTo(const PHLMONITOR& target, const CBox& from, const std::string& direction) {
-    auto*      canvas = canvasOf(scrollOverviewForMonitor(target));
+    auto*      canvas = canvasOf(canvasForMonitor(target));
     const auto SCREEN = target->logicalBox();
     PHLWINDOW  best;
     double     least = 0;
@@ -193,9 +193,9 @@ static bool crossTo(const PHLMONITOR& target, const CBox& from, const std::strin
 // move.
 bool canvasNavigate(const std::string& direction) {
     const auto MONITOR = Desktop::focusState()->monitor();
-    if (!MONITOR || scrollOverviews().empty())
+    if (!MONITOR || canvases().empty())
         return false;
-    auto* canvas = canvasOf(scrollOverviewForMonitor(MONITOR));
+    auto* canvas = canvasOf(canvasForMonitor(MONITOR));
     if (canvas && canvas->isClosing())
         return false;
     if (canvas && canvas->moveSelection(direction))
@@ -212,7 +212,7 @@ bool canvasNavigate(const std::string& direction) {
             return false;
     }
     const auto TARGET = screenBeside(MONITOR, direction);
-    if (!TARGET || (!canvas && !scrollOverviewForMonitor(TARGET)))
+    if (!TARGET || (!canvas && !canvasForMonitor(TARGET)))
         return canvas; // nothing that way, or two normal screens
     const auto FROM = HERE ? seenBox(window, canvas) : CBox{};
     return crossTo(TARGET, FROM.empty() ? MONITOR->logicalBox() : FROM, direction);

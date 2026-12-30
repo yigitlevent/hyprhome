@@ -113,7 +113,7 @@ seam, off screen, filled, and zoomed out — against the same rules: no other
 window moves, the window stays floating and drawn, both screens stay in the
 same view, zooming out and back changes nothing. *keys*
 
-For scripts, `hyprctl spatialoverview` prints the canvases' state as JSON:
+For scripts, `hyprctl hyprhome` prints the canvases' state as JSON:
 each screen's zoom and view, whether it is zoomed out, the windows that are
 fullscreen on a screen of their own, the filled ones, and the window selected
 in the zoomed-out view.

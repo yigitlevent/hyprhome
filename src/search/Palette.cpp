@@ -13,7 +13,7 @@
 #include "settings/Tuning.hpp"
 
 // The search box with its results, also used by the tuner.
-namespace SpatialOverview::Hud {
+namespace Hyprhome::Hud {
     namespace {
         struct SCachedPalette {
             std::string          key;

@@ -28,7 +28,7 @@
 #include "settings/Config.hpp"
 #include "settings/Tuning.hpp"
 
-namespace SpatialOverview::BarrelShader {
+namespace Hyprhome::BarrelShader {
     namespace {
 
         int         users            = 0;
@@ -79,9 +79,8 @@ namespace SpatialOverview::BarrelShader {
             }
 
             const char*           RUNTIME = std::getenv("XDG_RUNTIME_DIR");
-            std::filesystem::path dir =
-                RUNTIME && *RUNTIME ? std::filesystem::path{RUNTIME} / "spatialoverview" : std::filesystem::path{"/tmp"} / std::format("spatialoverview-{}", getuid());
-            std::error_code error;
+            std::filesystem::path dir = RUNTIME && *RUNTIME ? std::filesystem::path{RUNTIME} / "hyprhome" : std::filesystem::path{"/tmp"} / std::format("hyprhome-{}", getuid());
+            std::error_code       error;
             std::filesystem::create_directories(dir, error);
             std::filesystem::permissions(dir, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace, error);
 
@@ -114,7 +113,7 @@ namespace SpatialOverview::BarrelShader {
     }
 
     std::string shaderPath() {
-        const auto CONFIGURED = ScrollOverview::Config::getBarrelShaderPath();
+        const auto CONFIGURED = Hyprhome::Config::getBarrelShaderPath();
         return CONFIGURED.empty() ? builtInShaderPath() : CONFIGURED;
     }
 
@@ -140,14 +139,14 @@ namespace SpatialOverview::BarrelShader {
             return;
 
         const auto PATH   = shaderPath();
-        const bool WANTED = users > 0 && ScrollOverview::Config::getBarrelEnabled() && !PATH.empty() && std::filesystem::is_regular_file(PATH);
+        const bool WANTED = users > 0 && Hyprhome::Config::getBarrelEnabled() && !PATH.empty() && std::filesystem::is_regular_file(PATH);
 
         if (!WANTED) {
             if (installed) {
                 // We are currently inside a render pass, so restoring here is safe
                 // and prevents even a single frame of overview-only distortion from
                 // leaking into the normal desktop.
-                Render::GL::g_pHyprOpenGL->applyScreenShader(ScrollOverview::Config::getValue<std::string>("decoration:screen_shader"));
+                Render::GL::g_pHyprOpenGL->applyScreenShader(Hyprhome::Config::getValue<std::string>("decoration:screen_shader"));
                 installed        = false;
                 installedProgram = 0;
                 installedPath.clear();
@@ -174,9 +173,9 @@ namespace SpatialOverview::BarrelShader {
 
         const float PROGRESS = std::clamp(progress, 0.F, 1.F);
         const auto  PREVIOUS = Render::GL::g_pHyprOpenGL->useShader(SHADER);
-        SHADER->setUniformFloat(SHADER_DISTORT, ScrollOverview::Config::getBarrelStrength() * PROGRESS);
-        SHADER->setUniformFloat(SHADER_CONTRAST, 1.F + (ScrollOverview::Config::getBarrelEdgeScale() - 1.F) * PROGRESS);
-        SHADER->setUniformFloat(SHADER_BRIGHTNESS, ScrollOverview::Config::getBarrelFeather() * PROGRESS);
+        SHADER->setUniformFloat(SHADER_DISTORT, Hyprhome::Config::getBarrelStrength() * PROGRESS);
+        SHADER->setUniformFloat(SHADER_CONTRAST, 1.F + (Hyprhome::Config::getBarrelEdgeScale() - 1.F) * PROGRESS);
+        SHADER->setUniformFloat(SHADER_BRIGHTNESS, Hyprhome::Config::getBarrelFeather() * PROGRESS);
         const auto set1f = [&SHADER](const char* name, double value) {
             if (const auto LOCATION = glGetUniformLocation(SHADER->program(), name); LOCATION >= 0)
                 glUniform1f(LOCATION, sc<float>(value));

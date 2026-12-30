@@ -25,19 +25,19 @@ void COverviewGesture::begin(const ITrackpadGesture::STrackpadGestureBegin& e) {
     if (!MONITOR)
         return;
 
-    auto overview = scrollOverviewForMonitor(MONITOR);
+    auto overview = canvasForMonitor(MONITOR);
 
     if (!overview) {
-        if (!ensureScrollOverviewHooks())
+        if (!ensureCanvasHooks())
             return;
 
-        overview = makeShared<CScrollOverview>(MONITOR->m_activeWorkspace, true, MONITOR);
-        registerScrollOverview(overview);
+        overview = makeShared<CCanvas>(MONITOR->m_activeWorkspace, true, MONITOR);
+        registerCanvas(overview);
     } else
         overview->setClosing(true);
 
-    m_overview        = overview;
-    g_pScrollOverview = overview;
+    m_overview     = overview;
+    g_activeCanvas = overview;
 }
 
 void COverviewGesture::update(const ITrackpadGesture::STrackpadGestureUpdate& e) {
@@ -64,13 +64,13 @@ void COverviewGesture::end(const ITrackpadGesture::STrackpadGestureEnd& e) {
         OVERVIEW->onSwipeEnd();
 
     // Re-check the same instance since onSwipeEnd can finish its close.
-    if (std::ranges::find(scrollOverviews(), OVERVIEW) != scrollOverviews().end())
+    if (std::ranges::find(canvases(), OVERVIEW) != canvases().end())
         OVERVIEW->resetSwipe();
     m_overview.reset();
 }
 
 // shared core: register / unregister the overview trackpad gesture. used by both the hyprlang
-// keyword and the Lua `spatialoverview.gesture` function so both configure the same gesture system.
+// keyword and the Lua `hyprhome.gesture` function so both configure the same gesture system.
 static std::expected<void, std::string> applyOverviewGesture(size_t fingerCount, eTrackpadGestureDirection direction, const std::string& action, Input::ModifierMask modMask,
                                                              float deltaScale, bool disableInhibit) {
     if (fingerCount <= 1 || fingerCount >= 10)
@@ -79,7 +79,7 @@ static std::expected<void, std::string> applyOverviewGesture(size_t fingerCount,
     if (direction == TRACKPAD_GESTURE_DIR_NONE)
         return std::unexpected("Invalid direction");
 
-    if (action == "overview")
+    if (action == "canvas")
         return g_pTrackpadGestures->addGesture(makeUnique<COverviewGesture>(), fingerCount, direction, modMask, deltaScale, disableInhibit);
 
     if (action == "unset")
@@ -88,7 +88,7 @@ static std::expected<void, std::string> applyOverviewGesture(size_t fingerCount,
     return std::unexpected(std::format("Invalid gesture: {}", action));
 }
 
-// Lua-facing registrar (spatialoverview.gesture). takes the direction/mods as strings and resolves
+// Lua-facing registrar (hyprhome.gesture). takes the direction/mods as strings and resolves
 // them the same way the keyword does, then defers to applyOverviewGesture.
 static SDispatchResult onRegisterOverviewGesture(size_t fingerCount, const std::string& directionStr, const std::string& action, const std::string& mods, float deltaScale,
                                                  bool disableInhibit) {
@@ -172,5 +172,5 @@ static Hyprlang::CParseResult overviewGestureKeyword(const char* LHS, const char
 }
 
 void registerGestures() {
-    ScrollOverview::Config::registerGesture(::onRegisterOverviewGesture, ::overviewGestureKeyword);
+    Hyprhome::Config::registerGesture(::onRegisterOverviewGesture, ::overviewGestureKeyword);
 }

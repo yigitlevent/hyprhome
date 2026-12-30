@@ -2,7 +2,7 @@
 
 // Windows opening, closing and getting focus while the canvas is open.
 
-void CScrollOverview::scheduleRebuild() {
+void CCanvas::scheduleRebuild() {
     if (closing)
         return;
 
@@ -10,7 +10,7 @@ void CScrollOverview::scheduleRebuild() {
     damage();
 }
 
-void CScrollOverview::onWindowOpen(const PHLWINDOW& window) {
+void CCanvas::onWindowOpen(const PHLWINDOW& window) {
     if (closing)
         return;
 
@@ -22,13 +22,13 @@ void CScrollOverview::onWindowOpen(const PHLWINDOW& window) {
         }
     }
 
-    if (sharedStateOwner && SpatialOverview::Navigator::isOpen())
-        SpatialOverview::Navigator::rebuildResults(false);
+    if (sharedStateOwner && Hyprhome::Navigator::isOpen())
+        Hyprhome::Navigator::rebuildResults(false);
 
     scheduleRebuild();
 }
 
-void CScrollOverview::onWindowClose(const PHLWINDOW& window) {
+void CCanvas::onWindowClose(const PHLWINDOW& window) {
     if (closing)
         return;
 
@@ -44,7 +44,7 @@ void CScrollOverview::onWindowClose(const PHLWINDOW& window) {
     scheduleRebuild();
 }
 
-void CScrollOverview::onWindowActive(const PHLWINDOW& window) {
+void CCanvas::onWindowActive(const PHLWINDOW& window) {
     if (closing)
         return;
 
@@ -73,9 +73,9 @@ void CScrollOverview::onWindowActive(const PHLWINDOW& window) {
     // camera under the top-layer pointer, falling back to the window's
     // owning output when no dock/menu is involved.
     if (shouldShowOverviewWindow(overviewWindow) && g_canvasInternalFocusDepth == 0) {
-        auto cameraOverview = scrollOverviewForMonitor(overviewWindow->m_monitor.lock());
+        auto cameraOverview = canvasForMonitor(overviewWindow->m_monitor.lock());
         if (g_pInputManager) {
-            const auto pointerOverview = scrollOverviewAt(g_pInputManager->getMouseCoordsInternal());
+            const auto pointerOverview = canvasAt(g_pInputManager->getMouseCoordsInternal());
             const auto pointerMonitor  = pointerOverview ? pointerOverview->pMonitor.lock() : PHLMONITOR{};
             if (pointerMonitor && isPointerOnTopLayer(pointerMonitor))
                 cameraOverview = pointerOverview;

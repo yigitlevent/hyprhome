@@ -71,7 +71,7 @@ namespace OverviewWindow {
         if (hyprbarHeight <= 0.F)
             return false;
 
-        return ScrollOverview::Config::getValue<bool>("plugin:hyprbars:bar_precedence_over_border");
+        return Hyprhome::Config::getValue<bool>("plugin:hyprbars:bar_precedence_over_border");
     }
 
     static bool shouldOverviewShadowIncludeHyprbar(const PHLWINDOW& window, bool borderIncludesHyprbar) {
@@ -82,7 +82,7 @@ namespace OverviewWindow {
         if (borderIncludesHyprbar)
             return true;
 
-        return ScrollOverview::Config::getValue<bool>("plugin:hyprbars:bar_part_of_window");
+        return Hyprhome::Config::getValue<bool>("plugin:hyprbars:bar_part_of_window");
     }
 
     SOverviewWindowMetrics getOverviewWindowMetrics(PHLMONITOR monitor, const PHLWINDOW& window, float renderScale) {
@@ -159,8 +159,8 @@ namespace OverviewWindow {
 
         auto* const        HYPRBARGLOBALSTATE    = getOverviewHyprbarGlobalState();
         const bool         PARTOFWINDOW          = decoration->getDecorationFlags() & DECORATION_PART_OF_MAIN_WINDOW;
-        const int          previousBarTextSize   = ScrollOverview::Config::getValue<int>("plugin:hyprbars:bar_text_size");
-        const int          previousButtonPadding = ScrollOverview::Config::getValue<int>("plugin:hyprbars:bar_button_padding");
+        const int          previousBarTextSize   = Hyprhome::Config::getValue<int>("plugin:hyprbars:bar_text_size");
+        const int          previousButtonPadding = Hyprhome::Config::getValue<int>("plugin:hyprbars:bar_button_padding");
         std::vector<float> previousButtonSizes;
         if (HYPRBARGLOBALSTATE) {
             previousButtonSizes.reserve(HYPRBARGLOBALSTATE->buttons.size());
@@ -169,8 +169,8 @@ namespace OverviewWindow {
                 button.size *= metrics.renderScale;
             }
         }
-        ScrollOverview::Config::setValue("plugin:hyprbars:bar_text_size", std::max(1, sc<int>(std::round(previousBarTextSize * metrics.renderScale))));
-        ScrollOverview::Config::setValue("plugin:hyprbars:bar_button_padding", std::max(0, sc<int>(std::round(previousButtonPadding * metrics.renderScale))));
+        Hyprhome::Config::setValue("plugin:hyprbars:bar_text_size", std::max(1, sc<int>(std::round(previousBarTextSize * metrics.renderScale))));
+        Hyprhome::Config::setValue("plugin:hyprbars:bar_button_padding", std::max(0, sc<int>(std::round(previousButtonPadding * metrics.renderScale))));
 
         const Vector2D previousWindowPos        = window->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
         const Vector2D previousWindowSize       = window->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
@@ -199,8 +199,8 @@ namespace OverviewWindow {
         if (!REPLY) {
             window->positionAnimation()->value() = previousWindowPos;
             window->sizeAnimation()->value()     = previousWindowSize;
-            ScrollOverview::Config::setValue("plugin:hyprbars:bar_text_size", previousBarTextSize);
-            ScrollOverview::Config::setValue("plugin:hyprbars:bar_button_padding", previousButtonPadding);
+            Hyprhome::Config::setValue("plugin:hyprbars:bar_text_size", previousBarTextSize);
+            Hyprhome::Config::setValue("plugin:hyprbars:bar_button_padding", previousButtonPadding);
             window->m_ruleApplicator->roundingOverride(previousRounding);
             window->m_ruleApplicator->borderSizeOverride(previousBorderSize);
             if (borderDeco) {
@@ -239,8 +239,8 @@ namespace OverviewWindow {
                 previousReplyData->lastReply = previousReply;
             decoration->onPositioningReply(previousReply);
 
-            ScrollOverview::Config::setValue("plugin:hyprbars:bar_text_size", previousBarTextSize);
-            ScrollOverview::Config::setValue("plugin:hyprbars:bar_button_padding", previousButtonPadding);
+            Hyprhome::Config::setValue("plugin:hyprbars:bar_text_size", previousBarTextSize);
+            Hyprhome::Config::setValue("plugin:hyprbars:bar_button_padding", previousButtonPadding);
             window->m_ruleApplicator->roundingOverride(previousRounding);
             window->m_ruleApplicator->borderSizeOverride(previousBorderSize);
             if (auto* const borderDecoRestore = window->presentation().m_borderDecoration.get()) {
@@ -258,10 +258,10 @@ namespace OverviewWindow {
         if (!monitor || !window || (!window->mapped()))
             return;
 
-        const auto PSHADOWS      = ScrollOverview::Config::getValue<int>("decoration:shadow:enabled");
-        const auto PSHADOWSIZE   = ScrollOverview::Config::getValue<int>("decoration:shadow:range");
-        const auto PSHADOWSCALE  = ScrollOverview::Config::getValue<float>("decoration:shadow:scale");
-        const auto PSHADOWOFFSET = ScrollOverview::Config::getValue<Hyprlang::VEC2>("decoration:shadow:offset");
+        const auto PSHADOWS      = Hyprhome::Config::getValue<int>("decoration:shadow:enabled");
+        const auto PSHADOWSIZE   = Hyprhome::Config::getValue<int>("decoration:shadow:range");
+        const auto PSHADOWSCALE  = Hyprhome::Config::getValue<float>("decoration:shadow:scale");
+        const auto PSHADOWOFFSET = Hyprhome::Config::getValue<Hyprlang::VEC2>("decoration:shadow:offset");
 
         if (PSHADOWS != 1 || PSHADOWSIZE <= 0)
             return;
@@ -300,7 +300,7 @@ namespace OverviewWindow {
                 .rounding      = metrics.outerRoundPx,
                 .roundingPower = metrics.roundingPower,
                 .range         = rangePx,
-                .renderPower   = ScrollOverview::Config::getValue<int>("decoration:shadow:render_power"),
+                .renderPower   = Hyprhome::Config::getValue<int>("decoration:shadow:render_power"),
                 .color         = shadowColor,
                 .alpha         = metrics.targetOpacity,
                 .ignoreWindow  = true,

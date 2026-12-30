@@ -10,7 +10,7 @@ namespace Render {
     class ITexture;
 }
 
-namespace SpatialOverview::BarrelShader {
+namespace Hyprhome::BarrelShader {
 
     struct SMinimapData {
         std::array<float, 4>              panel{};

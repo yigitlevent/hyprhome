@@ -13,7 +13,7 @@
 #include "settings/Tuning.hpp"
 
 // Colors and sizes of the HUD, read from the settings once per frame.
-namespace SpatialOverview::Hud {
+namespace Hyprhome::Hud {
     namespace {
         uint64_t g_themeFrame = std::numeric_limits<uint64_t>::max();
 
@@ -88,14 +88,14 @@ namespace SpatialOverview::Hud {
     void refreshTheme() {
         STheme      theme;
         const auto* ACCENTPARAM = Tuning::find("navigator:accent");
-        const auto  CONFIGURED  = ACCENTPARAM ? Tuning::text(*ACCENTPARAM) : ScrollOverview::Config::getNavigatorAccent();
+        const auto  CONFIGURED  = ACCENTPARAM ? Tuning::text(*ACCENTPARAM) : Hyprhome::Config::getNavigatorAccent();
         CHyprColor  accent{1.F, 0.42F, 0.1F, 1.F};
         const auto  PRESET = Tuning::presetValue(CONFIGURED);
         const auto  VALUE  = PRESET ? *PRESET : CONFIGURED;
         if (const auto PARSED = parseHex(VALUE))
             accent = *PARSED;
         else if (VALUE == "auto") {
-            auto& ref = ScrollOverview::Config::valueRef<::Config::IComplexConfigValue>("general:col.active_border");
+            auto& ref = Hyprhome::Config::valueRef<::Config::IComplexConfigValue>("general:col.active_border");
             if (ref.good()) {
                 if (const auto GRADIENT = dc<::Config::CGradientValueData*>(ref.ptr()); GRADIENT && !GRADIENT->m_colors.empty())
                     accent = luminous(GRADIENT->m_colors.front());
@@ -114,7 +114,7 @@ namespace SpatialOverview::Hud {
         theme.text            = CHyprColor{0.93F, 0.93F, 0.93F, 1.F};
         theme.textDim         = CHyprColor{0.56F, 0.56F, 0.57F, 1.F};
         theme.textFaint       = CHyprColor{0.36F, 0.36F, 0.37F, 1.F};
-        theme.font            = ScrollOverview::Config::getNavigatorMonoFont();
+        theme.font            = Hyprhome::Config::getNavigatorMonoFont();
         if (theme.font.empty())
             theme.font = "Monospace";
 
@@ -144,7 +144,7 @@ namespace SpatialOverview::Hud {
         theme.panel.a          = PANELALPHA;
         theme.card.a           = std::min(0.96F, PANELALPHA + 0.02F);
         theme.searchEdge       = accent;
-        if (const auto EDGE = parseHex(ScrollOverview::Config::getValue<std::string>("plugin:spatialoverview:navigator:search_border_color")))
+        if (const auto EDGE = parseHex(Hyprhome::Config::getValue<std::string>("plugin:hyprhome:navigator:search_border_color")))
             theme.searchEdge = *EDGE;
         theme.searchEdge.a = sc<float>(number("navigator:search_border_opacity"));
 

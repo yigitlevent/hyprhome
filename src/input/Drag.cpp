@@ -21,7 +21,7 @@ void finishCanvasHandedDrag() {
         Desktop::focusState()->fullWindowFocus(WINDOW, Desktop::FOCUS_REASON_DESKTOP_STATE_CHANGE);
 }
 
-CBox CScrollOverview::draggedWindowBox() const {
+CBox CCanvas::draggedWindowBox() const {
     const auto WINDOW  = getOverviewWindowToShow(dragActiveWindow.lock());
     const auto MONITOR = pMonitor.lock();
     if (!WINDOW || !MONITOR)
@@ -34,7 +34,7 @@ CBox CScrollOverview::draggedWindowBox() const {
     return box;
 }
 
-CBox CScrollOverview::draggedWindowBoxFor(PHLWINDOW window, const Vector2D& pointLocal, const Vector2D& grabRatio) const {
+CBox CCanvas::draggedWindowBoxFor(PHLWINDOW window, const Vector2D& pointLocal, const Vector2D& grabRatio) const {
     window             = getOverviewWindowToShow(window);
     const auto MONITOR = pMonitor.lock();
     if (!window || !MONITOR)
@@ -48,14 +48,14 @@ CBox CScrollOverview::draggedWindowBoxFor(PHLWINDOW window, const Vector2D& poin
 
 // With a camera per screen, a dragged window takes the zoom of the screen the
 // pointer is on, so it is drawn at the size it will have once dropped there.
-float CScrollOverview::dragPreviewScale() const {
-    const auto  OVERVIEW = scrollOverviewAt(g_pInputManager->getMouseCoordsInternal());
-    const auto* TARGET   = OVERVIEW ? dynamic_cast<const CScrollOverview*>(OVERVIEW.get()) : nullptr;
+float CCanvas::dragPreviewScale() const {
+    const auto  OVERVIEW = canvasAt(g_pInputManager->getMouseCoordsInternal());
+    const auto* TARGET   = OVERVIEW ? dynamic_cast<const CCanvas*>(OVERVIEW.get()) : nullptr;
     const auto* SOURCE   = TARGET ? TARGET : this;
     return std::max(SOURCE->scale->value(), 0.01F);
 }
 
-CBox CScrollOverview::draggedWindowGlobalBox() const {
+CBox CCanvas::draggedWindowGlobalBox() const {
     const auto WINDOW  = getOverviewWindowToShow(dragActiveWindow.lock());
     const auto MONITOR = pMonitor.lock();
     if (!WINDOW || !MONITOR)
@@ -78,7 +78,7 @@ CBox CScrollOverview::draggedWindowGlobalBox() const {
 // in real coordinates and ends on a button release it never sees here (the
 // canvas forwards the pointer itself), which left a stuck grab. The canvas's
 // own drag takes over instead, with the button the app was pressed with.
-bool CScrollOverview::beginClientWindowGesture(PHLWINDOW window, std::optional<Layout::eRectCorner> resizeEdge) {
+bool CCanvas::beginClientWindowGesture(PHLWINDOW window, std::optional<Layout::eRectCorner> resizeEdge) {
     window = getOverviewWindowToShow(window);
     if (closing || !shouldShowOverviewWindow(window) || shouldShowPinnedFloatingOverviewWindow(window) || dragActiveWindow || resizeActiveWindow ||
         canvasForwardedPointerButtons.empty() || getOverviewWindowToShow(canvasForwardedPointerWindow.lock()) != window)
@@ -118,7 +118,7 @@ bool CScrollOverview::beginClientWindowGesture(PHLWINDOW window, std::optional<L
 
 // Hyprland is dragging a window and the pointer came onto this canvas: the
 // window joins the canvas and the drag goes on as a canvas drag.
-bool CScrollOverview::takeOverNativeDrag() {
+bool CCanvas::takeOverNativeDrag() {
     const auto& DRAG    = g_layoutManager->dragController();
     const auto  MONITOR = pMonitor.lock();
     auto        target  = DRAG->target();
@@ -129,7 +129,7 @@ bool CScrollOverview::takeOverNativeDrag() {
 
     const bool     HANDED = g_canvasHandedDrag && g_canvasHandedDrag->window.lock() == WINDOW;
     const bool     TILE   = HANDED ? g_canvasHandedDrag->tile : DRAG->draggingTiled();
-    const uint32_t BUTTON = HANDED ? g_canvasHandedDrag->button : (ScrollOverview::Config::getLeftHanded() ? BTN_RIGHT : BTN_LEFT);
+    const uint32_t BUTTON = HANDED ? g_canvasHandedDrag->button : (Hyprhome::Config::getLeftHanded() ? BTN_RIGHT : BTN_LEFT);
     const auto     BOX    = target->position();
     const auto     MOUSE  = g_pInputManager->getMouseCoordsInternal();
     const Vector2D RATIO{std::clamp((MOUSE.x - BOX.x) / std::max(BOX.w, 1.0), 0.0, 1.0), std::clamp((MOUSE.y - BOX.y) / std::max(BOX.h, 1.0), 0.0, 1.0)};
@@ -169,19 +169,18 @@ bool CScrollOverview::takeOverNativeDrag() {
 
 // The other way: a canvas window was dragged onto a screen without a canvas.
 // It leaves the canvas and Hyprland goes on with the drag.
-bool CScrollOverview::handOffWindowDrag() {
+bool CCanvas::handOffWindowDrag() {
     const auto WINDOW  = dragActiveWindow.lock();
     const auto MOUSE   = g_pInputManager->getMouseCoordsInternal();
     const auto MONITOR = State::monitorState()->query().vec(MOUSE).run();
-    if (!validMapped(WINDOW) || !MONITOR || !MONITOR->m_activeWorkspace || scrollOverviewForMonitor(MONITOR) || canvasSteppedAside(MONITOR) ||
-        !MONITOR->logicalBox().containsPoint(MOUSE))
+    if (!validMapped(WINDOW) || !MONITOR || !MONITOR->m_activeWorkspace || canvasForMonitor(MONITOR) || canvasSteppedAside(MONITOR) || !MONITOR->logicalBox().containsPoint(MOUSE))
         return false;
 
     const auto     ID     = WINDOW->metadata().stableID();
     const auto     SAVED  = g_canvasNativeLayout.find(ID);
     const bool     TILE   = SAVED == g_canvasNativeLayout.end() || !SAVED->second.floating;
     const auto     RATIO  = dragGrabRatio;
-    const uint32_t BUTTON = clientGestureButton ? clientGestureButton : (ScrollOverview::Config::getLeftHanded() ? BTN_RIGHT : BTN_LEFT);
+    const uint32_t BUTTON = clientGestureButton ? clientGestureButton : (Hyprhome::Config::getLeftHanded() ? BTN_RIGHT : BTN_LEFT);
 
     clearDragPending();
     clientGestureButton   = 0;
@@ -207,14 +206,14 @@ bool CScrollOverview::handOffWindowDrag() {
 }
 
 bool canvasTakeClientWindowGesture(const PHLWINDOW& window, std::optional<Layout::eRectCorner> resizeEdge) {
-    for (const auto& overview : scrollOverviews()) {
+    for (const auto& overview : canvases()) {
         if (auto* canvas = canvasOf(overview); canvas && canvas->beginClientWindowGesture(window, resizeEdge))
             return true;
     }
     return false;
 }
 
-void CScrollOverview::beginWindowDrag(PHLWINDOW window) {
+void CCanvas::beginWindowDrag(PHLWINDOW window) {
     checkpointCanvas();
     const auto WINDOW = getOverviewWindowToShow(window);
     if (!shouldShowOverviewWindow(WINDOW) || !WINDOW->layoutTarget())
@@ -229,7 +228,7 @@ void CScrollOverview::beginWindowDrag(PHLWINDOW window) {
     viewWorkspaceOf(WINDOW);
 
     const auto TARGET = WINDOW->layoutTarget();
-    if (ScrollOverview::Config::getCanvasFloatOnDrag() && !TARGET->floating()) {
+    if (Hyprhome::Config::getCanvasFloatOnDrag() && !TARGET->floating()) {
         const auto SPACE = TARGET->space();
         if (const auto ALGO = SPACE ? SPACE->algorithm() : nullptr)
             ALGO->setFloating(TARGET, true, true);
@@ -250,11 +249,11 @@ void CScrollOverview::beginWindowDrag(PHLWINDOW window) {
     updateWindowDrag();
 }
 
-void CScrollOverview::updateWindowDrag() {
+void CCanvas::updateWindowDrag() {
     if (!dragActiveWindow)
         return;
 
-    for (const auto& overview : scrollOverviews()) {
+    for (const auto& overview : canvases()) {
         if (!overview)
             continue;
 
@@ -263,19 +262,19 @@ void CScrollOverview::updateWindowDrag() {
     }
 }
 
-void CScrollOverview::clearDragPending() {
+void CCanvas::clearDragPending() {
     dragPendingPrimary = false;
     dragActiveWindow.reset();
     dragGrabOffsetLocal = Vector2D{};
     dragGrabRatio       = Vector2D{0.5, 0.5};
 }
 
-void CScrollOverview::endWindowDrag() {
+void CCanvas::endWindowDrag() {
     const auto WINDOW  = getOverviewWindowToShow(dragActiveWindow.lock());
     const auto TARGET  = WINDOW ? WINDOW->layoutTarget() : nullptr;
     const auto MONITOR = pMonitor.lock();
 
-    const auto OVERVIEW    = scrollOverviewAt(g_pInputManager->getMouseCoordsInternal());
+    const auto OVERVIEW    = canvasAt(g_pInputManager->getMouseCoordsInternal());
     auto*      drop        = canvasOf(OVERVIEW);
     const auto DROPMONITOR = drop ? drop->pMonitor.lock() : PHLMONITOR{};
 
@@ -296,7 +295,7 @@ void CScrollOverview::endWindowDrag() {
     const auto FACTOR      = std::max(drop->scale->value(), 0.01F) * std::max(DROPMONITOR->m_scale, 0.01F);
     auto       box         = CBox{drop->overviewPointToGlobal(DRAGBOX.pos()), DRAGBOX.size() * (1.F / FACTOR)};
     const auto WORKSPACE   = OTHERSCREEN ? DROPMONITOR->m_activeWorkspace : WINDOW->m_workspace;
-    if (ScrollOverview::Config::getCanvasAllowWindowOverflow())
+    if (Hyprhome::Config::getCanvasAllowWindowOverflow())
         box = drop->snapCanvasWindowBox(box, DROPMONITOR);
     else
         box = clampBoxToWorkspace(box, WORKSPACE, DROPMONITOR, WINDOW->presentation().borderSize());

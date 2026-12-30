@@ -11,7 +11,7 @@
 #include "settings/Memory.hpp"
 #include "search/Navigator.hpp"
 #include "settings/Tuning.hpp"
-#include "render/OverviewPassElement.hpp"
+#include "render/CanvasPassElement.hpp"
 #include "render/OverviewRender.hpp"
 #include "render/Window.hpp"
 
@@ -77,7 +77,7 @@ struct SX11Sync {
     PHLMONITORREF covers; // the monitor the app last asked to cover exactly
 };
 
-extern CScrollOverview*                                                      g_pointerGrabOverview;
+extern CCanvas*                                                              g_pointerGrabOverview;
 extern std::unordered_set<uint32_t>                                          g_topLayerPointerButtons;
 extern PHLWINDOWREF                                                          g_pseudoFocusedWindow;
 extern Time::steady_tp                                                       g_pseudoFocusUntil;
@@ -146,11 +146,11 @@ bool sessionLocked();
 bool canvasCursorHidden();
 
 // canvas/Canvas.cpp
-void             removeOverview(CScrollOverview* overview);
-CScrollOverview* canvasOf(const SP<IOverview>& overview);
-CScrollOverview* activeCanvasOverview();
-std::string      jsonString(const std::string& text);
-void             disarmCanvasTimers();
+void        removeOverview(CCanvas* overview);
+CCanvas*    canvasOf(const SP<IOverview>& overview);
+CCanvas*    activeCanvasOverview();
+std::string jsonString(const std::string& text);
+void        disarmCanvasTimers();
 
 // input/Keys.cpp
 xkb_keysym_t getOverviewKeysym(const IKeyboard::SKeyEvent& event);

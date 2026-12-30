@@ -45,18 +45,18 @@ class IOverview {
     bool          m_isSwiping = false;
 };
 
-const std::vector<SP<IOverview>>& scrollOverviews();
-SP<IOverview>                     scrollOverviewForMonitor(PHLMONITOR monitor);
-SP<IOverview>                     scrollOverviewAt(const Vector2D& point);
-SP<IOverview>                     activeScrollOverview();
+const std::vector<SP<IOverview>>& canvases();
+SP<IOverview>                     canvasForMonitor(PHLMONITOR monitor);
+SP<IOverview>                     canvasAt(const Vector2D& point);
+SP<IOverview>                     activeCanvas();
 void                              closeAll();
-void                              registerScrollOverview(const SP<IOverview>& overview);
-void                              unregisterScrollOverview(IOverview* overview);
-void                              unregisterScrollOverviewForMonitor(PHLMONITOR monitor);
-void                              clearScrollOverviews();
+void                              registerCanvas(const SP<IOverview>& overview);
+void                              unregisterCanvas(IOverview* overview);
+void                              unregisterCanvasForMonitor(PHLMONITOR monitor);
+void                              clearCanvases();
 
 // Current interaction/render context. The authoritative state is the registry.
-inline SP<IOverview> g_pScrollOverview;
+inline SP<IOverview> g_activeCanvas;
 
 // Set while an overview is torn down because its output is disconnecting.
 inline bool g_overviewMonitorTeardown = false;

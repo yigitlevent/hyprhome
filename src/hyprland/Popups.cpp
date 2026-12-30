@@ -12,9 +12,9 @@ wl_event_source* g_popupFadeTimer = nullptr;
 // positioner works in. That canvas is the one under the pointer when it draws
 // the window (a right click happens there), else any that draws it.
 std::optional<CBox> canvasPopupConstraint(const PHLWINDOW& window) {
-    const auto       CURSOR = g_pInputManager->getMouseCoordsInternal();
-    CScrollOverview* chosen = nullptr;
-    for (const auto& overview : scrollOverviews()) {
+    const auto CURSOR = g_pInputManager->getMouseCoordsInternal();
+    CCanvas*   chosen = nullptr;
+    for (const auto& overview : canvases()) {
         auto* canvas = canvasOf(overview);
         if (!canvas || !canvas->canvasDrawsWindow(window))
             continue;
@@ -57,14 +57,14 @@ static bool popupTreeFading(const PHLWINDOW& window) {
 }
 
 static int popupFadeTick(void*) {
-    for (const auto& overview : scrollOverviews()) {
+    for (const auto& overview : canvases()) {
         if (auto* canvas = canvasOf(overview))
             canvas->damage();
     }
     return 0;
 }
 
-bool CScrollOverview::canvasPopupFading() const {
+bool CCanvas::canvasPopupFading() const {
     for (const auto& window : Desktop::windowState()->windows()) {
         if (window && canvasDrawsWindow(window) && popupTreeFading(window))
             return true;

@@ -44,11 +44,11 @@ SX11Sync* x11Sync(const PHLWINDOW& window, bool create) {
 }
 
 static std::optional<Vector2D> canvasX11DrawnPosition(const PHLWINDOW& window) {
-    const auto*      SYNC   = x11Sync(window, false);
-    const auto       OWNER  = SYNC ? SYNC->owner.lock() : nullptr;
-    CScrollOverview* chosen = nullptr;
-    double           best   = 0.0;
-    for (const auto& overview : scrollOverviews()) {
+    const auto* SYNC   = x11Sync(window, false);
+    const auto  OWNER  = SYNC ? SYNC->owner.lock() : nullptr;
+    CCanvas*    chosen = nullptr;
+    double      best   = 0.0;
+    for (const auto& overview : canvases()) {
         auto* canvas = canvasOf(overview);
         if (!canvas || !canvas->canvasAtRestZoom())
             continue;
@@ -71,7 +71,7 @@ static std::optional<Vector2D> canvasX11DrawnPosition(const PHLWINDOW& window) {
     return Vector2D{std::round(POS.x), std::round(POS.y)};
 }
 
-void CScrollOverview::canvasClaimX11Window(const PHLWINDOW& window) {
+void CCanvas::canvasClaimX11Window(const PHLWINDOW& window) {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || !canvasManagesX11(window))
         return;
@@ -202,7 +202,7 @@ static std::optional<Vector2D> canvasX11MenuShift(const PHLWINDOW& menu) {
     // The canvas it is used on, else the one it belongs to.
     const auto* SYNC   = x11Sync(app, false);
     const auto  OWNER  = SYNC ? SYNC->owner.lock() : nullptr;
-    auto*       canvas = canvasOf(scrollOverviewForMonitor(OWNER ? OWNER : app->m_monitor.lock()));
+    auto*       canvas = canvasOf(canvasForMonitor(OWNER ? OWNER : app->m_monitor.lock()));
     const auto  DRAWN  = canvas ? canvas->canvasDrawnGlobalBox(app) : CBox{};
     if (DRAWN.empty() || known.w < 1)
         return std::nullopt;
@@ -228,7 +228,7 @@ static void showX11Menu(const SX11Menu& entry) {
 void canvasPlaceX11Menu(const PHLWINDOW& window) {
     std::erase_if(g_x11Menus, [](const auto& entry) { return !validMapped(entry.window.lock()); });
     const auto SURF = x11SurfaceOf(window);
-    if (scrollOverviews().empty() || !SURF || !isX11Menu(window))
+    if (canvases().empty() || !SURF || !isX11Menu(window))
         return;
     const auto SHIFT = canvasX11MenuShift(window);
     if (!SHIFT || SHIFT->distanceSq({}) < 1)

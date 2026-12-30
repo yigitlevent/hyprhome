@@ -15,7 +15,7 @@ static std::string                                                    canvasFill
 
 std::string canvasStateJson() {
     std::string screens, fullscreen;
-    for (const auto& overview : scrollOverviews()) {
+    for (const auto& overview : canvases()) {
         const auto* CANVAS  = canvasOf(overview);
         const auto  MONITOR = CANVAS ? CANVAS->canvasMonitor() : nullptr;
         if (!MONITOR)
@@ -31,7 +31,7 @@ std::string canvasStateJson() {
         fullscreen += std::format("{}{{\"window\": {}, \"monitor\": {}}}", fullscreen.empty() ? "" : ", ", jsonString(WINDOW ? WINDOW->metadata().title() : ""),
                                   jsonString(MONITOR ? MONITOR->m_name : ""));
     }
-    const auto SELECTED = SpatialOverview::Navigator::isOpen() ? SpatialOverview::Navigator::selectedWindow() : PHLWINDOW{};
+    const auto SELECTED = Hyprhome::Navigator::isOpen() ? Hyprhome::Navigator::selectedWindow() : PHLWINDOW{};
     return std::format("{{\"screens\": [{}], \"fullscreen\": [{}], \"filled\": [{}], \"selected\": {}}}\n", screens, fullscreen, canvasFillJson(),
                        jsonString(SELECTED ? SELECTED->metadata().title() : ""));
 }
@@ -51,7 +51,7 @@ static std::string canvasFillJson() {
 // the canvas moves under it (pinned); again puts it back on the canvas right
 // where it then is.
 bool canvasTogglePin(PHLWINDOW window) {
-    if (std::ranges::none_of(scrollOverviews(), [](const auto& overview) {
+    if (std::ranges::none_of(canvases(), [](const auto& overview) {
             const auto* CANVAS = canvasOf(overview);
             return CANVAS && !CANVAS->isClosing();
         }))
@@ -64,7 +64,7 @@ bool canvasTogglePin(PHLWINDOW window) {
 
     if (windowIsPinned(window)) {
         const auto BOX    = CBox{window->positionAnimation()->goal(), window->sizeAnimation()->goal()};
-        auto*      canvas = canvasOf(scrollOverviewForMonitor(monitorAt(BOX.middle())));
+        auto*      canvas = canvasOf(canvasForMonitor(monitorAt(BOX.middle())));
         (void)Config::Actions::pinWindow(Config::Actions::TOGGLE_ACTION_DISABLE, window);
         if (const auto WORLD = canvas ? canvas->canvasScreenToWorld(CBox{BOX.pos(), BOX.size() * canvas->canvasZoom()}) : std::nullopt) {
             TARGET->setPositionGlobal(CBox{WORLD->pos(), BOX.size()});
@@ -75,7 +75,7 @@ bool canvasTogglePin(PHLWINDOW window) {
     }
 
     const auto MONITOR = canvasScreenOf(window);
-    auto*      canvas  = MONITOR ? canvasOf(scrollOverviewForMonitor(MONITOR)) : nullptr;
+    auto*      canvas  = MONITOR ? canvasOf(canvasForMonitor(MONITOR)) : nullptr;
     if (!canvas || !shouldShowOverviewWindow(window))
         return true;
     canvas->canvasAdoptFocus(window);
@@ -97,7 +97,7 @@ bool canvasTogglePin(PHLWINDOW window) {
 // window's border inside that gap, as for a tiled window.
 static CBox canvasFillArea(const PHLMONITOR& monitor, const PHLWINDOW& window) {
     auto box = monitor->logicalBoxMinusReserved();
-    if (const auto* GAPS = sc<Config::CCssGapData*>(ScrollOverview::Config::valueRef<Config::IComplexConfigValue>("general:gaps_out").ptr())) {
+    if (const auto* GAPS = sc<Config::CCssGapData*>(Hyprhome::Config::valueRef<Config::IComplexConfigValue>("general:gaps_out").ptr())) {
         box.x += GAPS->m_left;
         box.y += GAPS->m_top;
         box.width -= GAPS->m_left + GAPS->m_right;
@@ -108,7 +108,7 @@ static CBox canvasFillArea(const PHLMONITOR& monitor, const PHLWINDOW& window) {
 }
 
 bool canvasToggleFill(PHLWINDOW window) {
-    if (std::ranges::none_of(scrollOverviews(), [](const auto& overview) {
+    if (std::ranges::none_of(canvases(), [](const auto& overview) {
             const auto* CANVAS = canvasOf(overview);
             return CANVAS && !CANVAS->isClosing();
         }))
@@ -120,7 +120,7 @@ bool canvasToggleFill(PHLWINDOW window) {
         return true;
 
     const auto MONITOR = canvasScreenOf(window);
-    auto*      canvas  = MONITOR ? canvasOf(scrollOverviewForMonitor(MONITOR)) : nullptr;
+    auto*      canvas  = MONITOR ? canvasOf(canvasForMonitor(MONITOR)) : nullptr;
     if (!canvas)
         return true;
 

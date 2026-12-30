@@ -2,21 +2,21 @@
 
 // Where each screen looks on the canvas: panning, zooming and following a window.
 
-float CScrollOverview::canvasZoom() const {
+float CCanvas::canvasZoom() const {
     return scale->value();
 }
 
-bool CScrollOverview::canvasAtRestZoom() const {
+bool CCanvas::canvasAtRestZoom() const {
     return std::abs(scale->value() - 1.F) < 0.001F;
 }
 
-void CScrollOverview::zoomCanvasAt(const Vector2D& point, float requestedZoom, bool animate) {
+void CCanvas::zoomCanvasAt(const Vector2D& point, float requestedZoom, bool animate) {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
         return;
 
     const float OLDZOOM      = std::max(scale->value(), 0.01F);
-    const float NEWZOOM      = std::clamp(requestedZoom, ScrollOverview::Config::getCanvasMinZoom(), ScrollOverview::Config::getCanvasMaxZoom());
+    const float NEWZOOM      = std::clamp(requestedZoom, Hyprhome::Config::getCanvasMinZoom(), Hyprhome::Config::getCanvasMaxZoom());
     const float MONITORSCALE = std::max(MONITOR->m_scale, 0.01F);
     const auto  CENTERPX     = CBox{{}, MONITOR->m_size * MONITORSCALE}.middle();
     const auto  WORLDLOCAL   = ((point + viewOffset->value() * OLDZOOM * MONITORSCALE - CENTERPX) * (1.F / (OLDZOOM * MONITORSCALE))) + CBox{{}, MONITOR->m_size}.middle();
@@ -36,7 +36,7 @@ void CScrollOverview::zoomCanvasAt(const Vector2D& point, float requestedZoom, b
     damage();
 }
 
-bool CScrollOverview::followCanvasWindow(PHLWINDOW window, bool syncFocus, bool animate) {
+bool CCanvas::followCanvasWindow(PHLWINDOW window, bool syncFocus, bool animate) {
     if (animate)
         syncAnimationConfig();
     window = getOverviewWindowToShow(window);
@@ -69,7 +69,7 @@ bool CScrollOverview::followCanvasWindow(PHLWINDOW window, bool syncFocus, bool 
     return true;
 }
 
-bool CScrollOverview::setCanvasViewport(int x, int y) {
+bool CCanvas::setCanvasViewport(int x, int y) {
     canvasPlacementFailure.clear();
     if (!pMonitor) {
         canvasPlacementFailure = "continuous grid canvas is not active";
@@ -83,41 +83,41 @@ bool CScrollOverview::setCanvasViewport(int x, int y) {
     return true;
 }
 
-void CScrollOverview::updateScrollingPan() {
+void CCanvas::updateScrollingPan() {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
         return;
 
     const auto DELTALOCAL = lastMousePosLocal - scrollingPanLastMouseLocal;
     const auto SAFEFACTOR = std::max(scale->value(), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
-    viewOffset->setValueAndWarp(viewOffset->value() - DELTALOCAL * (ScrollOverview::Config::getPanSensitivity() / SAFEFACTOR));
+    viewOffset->setValueAndWarp(viewOffset->value() - DELTALOCAL * (Hyprhome::Config::getPanSensitivity() / SAFEFACTOR));
     scrollingPanLastMouseLocal = lastMousePosLocal;
     markBlurDirty();
     damage();
 }
 
-void CScrollOverview::beginScrollingPan() {
+void CCanvas::beginScrollingPan() {
     scrollingPanPointerDown    = true;
     scrollingPanLastMouseLocal = lastMousePosLocal;
 }
 
-void CScrollOverview::endScrollingPan() {
+void CCanvas::endScrollingPan() {
     scrollingPanPointerDown    = false;
     scrollingPanLastMouseLocal = Vector2D{};
 }
 
-Vector2D CScrollOverview::restingCameraOffset() const {
+Vector2D CCanvas::restingCameraOffset() const {
     return viewOffset ? viewOffset->goal() : Vector2D{};
 }
 
-void CScrollOverview::warpCameraOffset(const Vector2D& offset) {
+void CCanvas::warpCameraOffset(const Vector2D& offset) {
     if (viewOffset) {
         viewOffset->setValueAndWarp(offset);
         *viewOffset = offset;
     }
 }
 
-CBox CScrollOverview::currentCanvasViewportWorld() const {
+CBox CCanvas::currentCanvasViewportWorld() const {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
         return {};
@@ -127,7 +127,7 @@ CBox CScrollOverview::currentCanvasViewportWorld() const {
     return CBox{MONITOR->m_position + viewOffset->value() + CENTER - CENTER * (1.F / ZOOM), MONITOR->m_size * (1.F / ZOOM)};
 }
 
-Vector2D CScrollOverview::canvasCameraOffsetFor(const PHLWINDOW& window, float zoom, bool navigating) const {
+Vector2D CCanvas::canvasCameraOffsetFor(const PHLWINDOW& window, float zoom, bool navigating) const {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || !window)
         return viewOffset->goal();
@@ -137,7 +137,7 @@ Vector2D CScrollOverview::canvasCameraOffsetFor(const PHLWINDOW& window, float z
     if (navigating) {
         // Keep the selection clear of the search palette above it.
         if (showsNavigatorHud())
-            target.y -= (SpatialOverview::Hud::selectionFocusY(MONITOR->m_size) - MONITOR->m_size.y * 0.5) / std::max(zoom, 0.01F);
+            target.y -= (Hyprhome::Hud::selectionFocusY(MONITOR->m_size) - MONITOR->m_size.y * 0.5) / std::max(zoom, 0.01F);
     } else {
         // At 100% an oversized window keeps its top-left corner on screen,
         // where title bars, tabs and menus live.
@@ -149,7 +149,7 @@ Vector2D CScrollOverview::canvasCameraOffsetFor(const PHLWINDOW& window, float z
     return target - MONITOR->m_position - MONITOR->m_size * 0.5F;
 }
 
-void CScrollOverview::fitAllWindows() {
+void CCanvas::fitAllWindows() {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || closing)
         return;
@@ -159,7 +159,7 @@ void CScrollOverview::fitAllWindows() {
     std::unordered_set<const void*> visited;
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || !visited.emplace(WINDOW.get()).second || !SpatialOverview::Navigator::isMatch(WINDOW))
+        if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || !visited.emplace(WINDOW.get()).second || !Hyprhome::Navigator::isMatch(WINDOW))
             continue;
         const auto BOX = WINDOW->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
         if (!bounds)
@@ -177,18 +177,18 @@ void CScrollOverview::fitAllWindows() {
 
     const bool  HUD     = showsNavigatorHud();
     const float USABLEH = MONITOR->m_size.y * (HUD ? 0.74F : 0.9F);
-    const float ZOOM    = std::clamp(std::min(sc<float>(MONITOR->m_size.x * 0.9F / bounds->width), sc<float>(USABLEH / bounds->height)), ScrollOverview::Config::getCanvasMinZoom(),
-                                     std::min(0.9F, ScrollOverview::Config::getCanvasMaxZoom()));
+    const float ZOOM    = std::clamp(std::min(sc<float>(MONITOR->m_size.x * 0.9F / bounds->width), sc<float>(USABLEH / bounds->height)), Hyprhome::Config::getCanvasMinZoom(),
+                                     std::min(0.9F, Hyprhome::Config::getCanvasMaxZoom()));
     auto        target  = bounds->middle();
     if (HUD)
-        target.y -= (SpatialOverview::Hud::selectionFocusY(MONITOR->m_size) - MONITOR->m_size.y * 0.5) / ZOOM;
+        target.y -= (Hyprhome::Hud::selectionFocusY(MONITOR->m_size) - MONITOR->m_size.y * 0.5) / ZOOM;
     *viewOffset = target - MONITOR->m_position - MONITOR->m_size * 0.5F;
     *scale      = ZOOM;
     markBlurDirty();
     damage();
 }
 
-void CScrollOverview::panCamera(const Vector2D& direction) {
+void CCanvas::panCamera(const Vector2D& direction) {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
         return;
@@ -198,11 +198,11 @@ void CScrollOverview::panCamera(const Vector2D& direction) {
     damage();
 }
 
-void CScrollOverview::zoomCameraBy(float factor) {
+void CCanvas::zoomCameraBy(float factor) {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
         return;
-    const float ZOOM = std::clamp(scale->goal() * factor, ScrollOverview::Config::getCanvasMinZoom(), ScrollOverview::Config::getCanvasMaxZoom());
+    const float ZOOM = std::clamp(scale->goal() * factor, Hyprhome::Config::getCanvasMinZoom(), Hyprhome::Config::getCanvasMaxZoom());
     *scale           = ZOOM;
     markBlurDirty();
     damage();

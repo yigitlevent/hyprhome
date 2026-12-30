@@ -33,6 +33,6 @@ def activate(app):
     win.present()
 
 
-app = Gtk.Application(application_id=f"dev.spatialoverview.bar{sys.argv[1].replace('-', '')}", flags=Gio.ApplicationFlags.NON_UNIQUE)
+app = Gtk.Application(application_id=f"dev.hyprhome.bar{sys.argv[1].replace('-', '')}", flags=Gio.ApplicationFlags.NON_UNIQUE)
 app.connect("activate", activate)
 app.run(None)

@@ -43,7 +43,7 @@
 #undef protected
 #undef private
 #include "settings/Config.hpp"
-#include "render/OverviewPassElement.hpp"
+#include "render/CanvasPassElement.hpp"
 #include "render/OverviewRender.hpp"
 
 namespace OverviewWindow {

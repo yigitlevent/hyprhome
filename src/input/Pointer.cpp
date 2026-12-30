@@ -4,15 +4,15 @@
 
 // Hyprland does this as the pointer moves, but never sees it move on a canvas.
 // Without it, apps started over an empty canvas open on the screen before.
-void CScrollOverview::focusScreen() {
+void CCanvas::focusScreen() {
     if (const auto MONITOR = pMonitor.lock(); MONITOR && Desktop::focusState()->monitor() != MONITOR)
         Desktop::focusState()->rawMonitorFocus(MONITOR);
 }
 
-void CScrollOverview::onMouseMove(Event::SCallbackInfo& info) {
+void CCanvas::onMouseMove(Event::SCallbackInfo& info) {
     if (sessionLocked())
         return;
-    const auto INPUTOVERVIEW = scrollOverviewAt(g_pInputManager->getMouseCoordsInternal());
+    const auto INPUTOVERVIEW = canvasAt(g_pInputManager->getMouseCoordsInternal());
 
     if (closing || (g_pointerGrabOverview && g_pointerGrabOverview != this) || (!g_pointerGrabOverview && INPUTOVERVIEW.get() != this))
         return;
@@ -24,8 +24,8 @@ void CScrollOverview::onMouseMove(Event::SCallbackInfo& info) {
     if (dragActiveWindow && handOffWindowDrag())
         return;
 
-    const bool  INVERT_DRAG_MODE = ScrollOverview::Config::getDragMode() == 1;
-    const float DRAGTHRESHOLD    = ScrollOverview::Config::getDragThreshold() * (pMonitor ? pMonitor->m_scale : 1.F);
+    const bool  INVERT_DRAG_MODE = Hyprhome::Config::getDragMode() == 1;
+    const float DRAGTHRESHOLD    = Hyprhome::Config::getDragThreshold() * (pMonitor ? pMonitor->m_scale : 1.F);
     const float DRAGTHRESHOLDSQ  = std::pow(DRAGTHRESHOLD, 2);
 
     lastMousePosLocal                   = getOverviewMousePosLocal(pMonitor.lock());
@@ -47,7 +47,7 @@ void CScrollOverview::onMouseMove(Event::SCallbackInfo& info) {
 
     info.cancelled = true;
     requestInputFrame();
-    if (!g_pointerGrabOverview && !SpatialOverview::Navigator::isOpen() && ScrollOverview::Config::getValue<bool>("misc:mouse_move_focuses_monitor"))
+    if (!g_pointerGrabOverview && !Hyprhome::Navigator::isOpen() && Hyprhome::Config::getValue<bool>("misc:mouse_move_focuses_monitor"))
         focusScreen();
 
     if (dragPendingPrimary) {
@@ -87,7 +87,7 @@ void CScrollOverview::onMouseMove(Event::SCallbackInfo& info) {
         forwardCanvasPointerMotion();
 }
 
-void CScrollOverview::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbackInfo& info) {
+void CCanvas::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbackInfo& info) {
     if (info.cancelled || sessionLocked())
         return;
 
@@ -98,7 +98,7 @@ void CScrollOverview::onMouseButton(const IPointer::SButtonEvent& event, Event::
     }
 
     const bool FORWARDEDTOPLAYERRELEASE = event.state == WL_POINTER_BUTTON_STATE_RELEASED && g_topLayerPointerButtons.contains(event.button);
-    const auto INPUTOVERVIEW            = scrollOverviewAt(g_pInputManager->getMouseCoordsInternal());
+    const auto INPUTOVERVIEW            = canvasAt(g_pInputManager->getMouseCoordsInternal());
     if (closing || (g_pointerGrabOverview && g_pointerGrabOverview != this) || (!g_pointerGrabOverview && INPUTOVERVIEW.get() != this && !FORWARDEDTOPLAYERRELEASE))
         return;
 
@@ -124,7 +124,7 @@ void CScrollOverview::onMouseButton(const IPointer::SButtonEvent& event, Event::
         return;
 
     lastMousePosLocal          = getOverviewMousePosLocal(pMonitor.lock());
-    const bool     LEFT_HANDED = ScrollOverview::Config::getLeftHanded();
+    const bool     LEFT_HANDED = Hyprhome::Config::getLeftHanded();
     const uint32_t MAIN        = LEFT_HANDED ? BTN_RIGHT : BTN_LEFT;
     const uint32_t SECONDARY   = BTN_MIDDLE;
     const auto     MODS        = g_pInputManager->getModsFromAllKBs();
@@ -153,7 +153,7 @@ void CScrollOverview::onMouseButton(const IPointer::SButtonEvent& event, Event::
         return;
     }
 
-    if (event.button == MAIN && ScrollOverview::Config::getCanvasSpacePan() && spacePanHeld) {
+    if (event.button == MAIN && Hyprhome::Config::getCanvasSpacePan() && spacePanHeld) {
         info.cancelled = true;
         if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
             g_pointerGrabOverview = this;
@@ -178,8 +178,8 @@ void CScrollOverview::onMouseButton(const IPointer::SButtonEvent& event, Event::
 
     if (event.button == MAIN && event.state == WL_POINTER_BUTTON_STATE_PRESSED && showsNavigatorHud()) {
         PHLWINDOW ROWWINDOW;
-        const int HIT = SpatialOverview::Hud::paletteHit(RAWLOCAL, &ROWWINDOW);
-        if (HIT != SpatialOverview::Hud::PALETTE_MISS) {
+        const int HIT = Hyprhome::Hud::paletteHit(RAWLOCAL, &ROWWINDOW);
+        if (HIT != Hyprhome::Hud::PALETTE_MISS) {
             info.cancelled = true;
             swallowedButtons.emplace(event.button);
             if (HIT >= 0 && ROWWINDOW)
@@ -234,11 +234,11 @@ void CScrollOverview::onMouseButton(const IPointer::SButtonEvent& event, Event::
 }
 
 // Dragging, resizing and panning.
-void CScrollOverview::onCanvasButton(const IPointer::SButtonEvent& event) {
-    const bool     LEFT_HANDED           = ScrollOverview::Config::getLeftHanded();
+void CCanvas::onCanvasButton(const IPointer::SButtonEvent& event) {
+    const bool     LEFT_HANDED           = Hyprhome::Config::getLeftHanded();
     const uint32_t MAIN_BUTTON           = LEFT_HANDED ? BTN_RIGHT : BTN_LEFT;
     const uint32_t RESIZE_BUTTON         = LEFT_HANDED ? BTN_LEFT : BTN_RIGHT;
-    const bool     INVERT_DRAG_MODE      = ScrollOverview::Config::getDragMode() == 1;
+    const bool     INVERT_DRAG_MODE      = Hyprhome::Config::getDragMode() == 1;
     const uint32_t SECONDARY_DRAG_BUTTON = BTN_MIDDLE;
     lastMousePosLocal                    = getOverviewMousePosLocal(pMonitor.lock());
 
@@ -340,8 +340,8 @@ void CScrollOverview::onCanvasButton(const IPointer::SButtonEvent& event) {
     finishWindowDragOrClick(event.button, true);
 }
 
-void CScrollOverview::onMouseAxis(const IPointer::SAxisEvent& e, Event::SCallbackInfo& info) {
-    if (info.cancelled || closing || sessionLocked() || scrollOverviewAt(g_pInputManager->getMouseCoordsInternal()).get() != this)
+void CCanvas::onMouseAxis(const IPointer::SAxisEvent& e, Event::SCallbackInfo& info) {
+    if (info.cancelled || closing || sessionLocked() || canvasAt(g_pInputManager->getMouseCoordsInternal()).get() != this)
         return;
 
     info.cancelled       = true;
@@ -351,13 +351,13 @@ void CScrollOverview::onMouseAxis(const IPointer::SAxisEvent& e, Event::SCallbac
     const bool ZOOM      = (MODS & Input::HL_MODIFIER_CTRL) || (NAVIGATOR && WHEEL);
     if (ZOOM && e.axis == WL_POINTER_AXIS_VERTICAL_SCROLL && e.delta != 0.0) {
         const float DIRECTION = e.delta > 0.0 ? -1.F : 1.F;
-        const float FACTOR    = std::exp(DIRECTION * ScrollOverview::Config::getCanvasZoomStep());
+        const float FACTOR    = std::exp(DIRECTION * Hyprhome::Config::getCanvasZoomStep());
         zoomCanvasAt(getOverviewMousePosLocal(pMonitor.lock()), scale->value() * FACTOR);
         updateNavigatorHover();
     } else if (NAVIGATOR) {
         // Two-finger scrolling slides the map, Figma-style.
         const float ZOOMNOW = std::max(scale->value(), 0.01F);
-        const float DELTA   = sc<float>(e.delta) * ScrollOverview::Config::getTouchpadScrollFactor() / ZOOMNOW;
+        const float DELTA   = sc<float>(e.delta) * Hyprhome::Config::getTouchpadScrollFactor() / ZOOMNOW;
         const auto  MOVE    = e.axis == WL_POINTER_AXIS_VERTICAL_SCROLL ? Vector2D{0.F, DELTA} : Vector2D{DELTA, 0.F};
         viewOffset->setValueAndWarp(viewOffset->value() + MOVE);
         markBlurDirty();

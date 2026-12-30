@@ -53,7 +53,7 @@ os.makedirs(OUT, exist_ok=True)
 subprocess.run(["make", "-s", "-C", ROOT, "test-tools", "restore"], check=True)
 env = dict(os.environ, TEST_PLUGIN=f"{OUT}/plugin-{os.getpid()}.so", TEST_RESTORE=f"{OUT}/restore-{os.getpid()}")
 shutil.copy(os.environ.get("TEST_RESTORE", f"{ROOT}/.build/hyprhome-restore"), env["TEST_RESTORE"])
-shutil.copy(os.environ.get("TEST_PLUGIN", f"{ROOT}/.build/dev/spatialoverview.so"), env["TEST_PLUGIN"])
+shutil.copy(os.environ.get("TEST_PLUGIN", f"{ROOT}/.build/dev/hyprhome.so"), env["TEST_PLUGIN"])
 began = time.time()
 try:
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:

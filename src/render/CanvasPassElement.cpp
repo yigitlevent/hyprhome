@@ -1,4 +1,4 @@
-#include "render/OverviewPassElement.hpp"
+#include "render/CanvasPassElement.hpp"
 #include <algorithm>
 #include <any>
 #include <array>
@@ -88,34 +88,34 @@ static CRegion roundedRectRegion(const CBox& box, int rounding, float roundingPo
     return region;
 }
 
-CScrollOverviewPassElement::CScrollOverviewPassElement() {
+CCanvasPassElement::CCanvasPassElement() {
     ;
 }
 
-std::vector<UP<IPassElement>> CScrollOverviewPassElement::draw(Render::CRenderContext& /*ctx*/) {
-    if (const auto overview = activeScrollOverview())
+std::vector<UP<IPassElement>> CCanvasPassElement::draw(Render::CRenderContext& /*ctx*/) {
+    if (const auto overview = activeCanvas())
         overview->fullRender();
     return {};
 }
 
-bool CScrollOverviewPassElement::needsLiveBlur(Render::CRenderContext& /*ctx*/) {
+bool CCanvasPassElement::needsLiveBlur(Render::CRenderContext& /*ctx*/) {
     return false;
 }
 
-bool CScrollOverviewPassElement::needsPrecomputeBlur(Render::CRenderContext& /*ctx*/) {
+bool CCanvasPassElement::needsPrecomputeBlur(Render::CRenderContext& /*ctx*/) {
     return false;
 }
 
-std::optional<CBox> CScrollOverviewPassElement::boundingBox(Render::CRenderContext& /*ctx*/) {
-    const auto overview = activeScrollOverview();
+std::optional<CBox> CCanvasPassElement::boundingBox(Render::CRenderContext& /*ctx*/) {
+    const auto overview = activeCanvas();
     if (!overview || !overview->pMonitor)
         return std::nullopt;
 
     return CBox{{}, overview->pMonitor->m_size};
 }
 
-CRegion CScrollOverviewPassElement::opaqueRegion(Render::CRenderContext& /*ctx*/) {
-    const auto overview = activeScrollOverview();
+CRegion CCanvasPassElement::opaqueRegion(Render::CRenderContext& /*ctx*/) {
+    const auto overview = activeCanvas();
     if (!overview || !overview->pMonitor)
         return CRegion{};
 
@@ -150,15 +150,15 @@ std::vector<UP<IPassElement>> COverviewShadowPassElement::draw(Render::CRenderCo
 
     std::optional<int> previousRenderPower;
     if (data.renderPower > 0) {
-        previousRenderPower = ScrollOverview::Config::getValue<int>("decoration:shadow:render_power");
-        ScrollOverview::Config::setValue("decoration:shadow:render_power", data.renderPower);
+        previousRenderPower = Hyprhome::Config::getValue<int>("decoration:shadow:render_power");
+        Hyprhome::Config::setValue("decoration:shadow:render_power", data.renderPower);
     }
 
     auto restoreRenderPower = Hyprutils::Utils::CScopeGuard([previousRenderPower] {
         if (!previousRenderPower)
             return;
 
-        ScrollOverview::Config::setValue("decoration:shadow:render_power", *previousRenderPower);
+        Hyprhome::Config::setValue("decoration:shadow:render_power", *previousRenderPower);
     });
 
     Render::GL::g_pHyprOpenGL->renderRoundedShadow(ctx, data.fullBox, data.rounding, data.roundingPower, data.range, data.color, std::clamp(data.alpha, 0.F, 1.F),

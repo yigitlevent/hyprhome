@@ -2,8 +2,8 @@
 
 // Draws the search box and marks the chosen window on the canvas.
 
-void CScrollOverview::renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW window, const CBox& windowBox) {
-    namespace Navigator = SpatialOverview::Navigator;
+void CCanvas::renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW window, const CBox& windowBox) {
+    namespace Navigator = Hyprhome::Navigator;
     if (!monitor || !window || windowBox.empty() || !Navigator::isOpen())
         return;
 
@@ -12,8 +12,8 @@ void CScrollOverview::renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW
         return;
 
     const float SCALE    = std::max(monitor->m_scale, 0.01F);
-    const int   ROUNDING = std::max(0, sc<int>(std::round(ScrollOverview::Config::getValue<int>("decoration:rounding") * SCALE * scale->value())));
-    const auto& THEME    = SpatialOverview::Hud::theme();
+    const int   ROUNDING = std::max(0, sc<int>(std::round(Hyprhome::Config::getValue<int>("decoration:rounding") * SCALE * scale->value())));
+    const auto& THEME    = Hyprhome::Hud::theme();
     const bool  MATCH    = Navigator::isMatch(window);
     const bool  FOCUSED  = getOverviewWindowToShow(Desktop::focusState()->window()) == window;
     const bool  HOVERED  = navigatorHoverWindow.lock() == window;
@@ -21,7 +21,7 @@ void CScrollOverview::renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW
     if (!MATCH) {
         CRectPassElement::SRectData dim;
         dim.box           = windowBox.copy().round();
-        dim.color         = CHyprColor{0.01F, 0.015F, 0.02F, ScrollOverview::Config::getNavigatorDimUnmatched() * FADE};
+        dim.color         = CHyprColor{0.01F, 0.015F, 0.02F, Hyprhome::Config::getNavigatorDimUnmatched() * FADE};
         dim.round         = ROUNDING;
         dim.roundingPower = 2.F;
         Render::IHyprRenderer::currentPass(g_pHyprRenderer->context()).add(makeUnique<CRectPassElement>(dim));
@@ -49,10 +49,10 @@ void CScrollOverview::renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW
         Render::IHyprRenderer::currentPass(g_pHyprRenderer->context()).add(makeUnique<CBorderPassElement>(border));
     }
 
-    if (!ScrollOverview::Config::getNavigatorLabels())
+    if (!Hyprhome::Config::getNavigatorLabels())
         return;
 
-    const auto LABEL = SpatialOverview::Hud::label(window, FOCUSED && MATCH, SCALE, sc<float>(windowBox.width) - 16.F * SCALE);
+    const auto LABEL = Hyprhome::Hud::label(window, FOCUSED && MATCH, SCALE, sc<float>(windowBox.width) - 16.F * SCALE);
     if (!LABEL.texture || windowBox.height < LABEL.size.y + 16.F * SCALE)
         return;
 
@@ -63,13 +63,13 @@ void CScrollOverview::renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW
     Render::IHyprRenderer::currentPass(g_pHyprRenderer->context()).add(makeUnique<CTexPassElement>(data));
 }
 
-void CScrollOverview::renderNavigatorReticle(PHLMONITOR monitor, const Time::steady_tp& now) {
-    if (!monitor || !SpatialOverview::Navigator::isOpen())
+void CCanvas::renderNavigatorReticle(PHLMONITOR monitor, const Time::steady_tp& now) {
+    if (!monitor || !Hyprhome::Navigator::isOpen())
         return;
 
     const float FADE   = overviewProgress();
     const auto  WINDOW = getOverviewWindowToShow(Desktop::focusState()->window());
-    if (FADE <= 0.01F || !shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || !SpatialOverview::Navigator::isMatch(WINDOW))
+    if (FADE <= 0.01F || !shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || !Hyprhome::Navigator::isMatch(WINDOW))
         return;
 
     const auto BOX = canvasDesktopWindowBox(WINDOW);
@@ -79,12 +79,12 @@ void CScrollOverview::renderNavigatorReticle(PHLMONITOR monitor, const Time::ste
     // A crisp accent outline standing a few pixels off the window, like the
     // selected card in the palette.
     const float SCALE    = std::max(monitor->m_scale, 0.01F);
-    const int   ROUNDING = std::max(0, sc<int>(std::round(ScrollOverview::Config::getValue<int>("decoration:rounding") * SCALE * scale->value())));
+    const int   ROUNDING = std::max(0, sc<int>(std::round(Hyprhome::Config::getValue<int>("decoration:rounding") * SCALE * scale->value())));
     const float GAP      = std::round(4.F * SCALE);
 
     CBorderPassElement::SBorderData border;
     border.box           = BOX.copy().expand(GAP).round();
-    border.grad1         = Config::CGradientValueData{SpatialOverview::Hud::theme().accent};
+    border.grad1         = Config::CGradientValueData{Hyprhome::Hud::theme().accent};
     border.a             = FADE;
     border.borderSize    = std::max(2, sc<int>(std::round(2.F * SCALE)));
     border.round         = ROUNDING + sc<int>(GAP);
@@ -93,7 +93,7 @@ void CScrollOverview::renderNavigatorReticle(PHLMONITOR monitor, const Time::ste
     Render::IHyprRenderer::currentPass(g_pHyprRenderer->context()).add(makeUnique<CBorderPassElement>(border));
 }
 
-void CScrollOverview::renderNavigatorHud(PHLMONITOR monitor) {
+void CCanvas::renderNavigatorHud(PHLMONITOR monitor) {
     if (!monitor || !showsNavigatorHud())
         return;
 
@@ -101,8 +101,8 @@ void CScrollOverview::renderNavigatorHud(PHLMONITOR monitor) {
     if (PROGRESS <= 0.01F)
         return;
 
-    const Vector2D                           ORIGINOFFSET = returnCamera ? returnCamera->offset : viewOffset->goal();
-    const SpatialOverview::Hud::SPaletteView VIEW{
+    const Vector2D                    ORIGINOFFSET = returnCamera ? returnCamera->offset : viewOffset->goal();
+    const Hyprhome::Hud::SPaletteView VIEW{
         .monitorSize = monitor->m_size,
         .scale       = monitor->m_scale,
         .zoom        = scale->goal(),
@@ -112,19 +112,19 @@ void CScrollOverview::renderNavigatorHud(PHLMONITOR monitor) {
 
     SP<Render::ITexture> texture;
     CBox                 box;
-    if (!SpatialOverview::Hud::palette(VIEW, texture, box))
+    if (!Hyprhome::Hud::palette(VIEW, texture, box))
         return;
-    SpatialOverview::Hud::SChrome chrome;
-    SpatialOverview::Hud::chrome(VIEW, chrome);
+    Hyprhome::Hud::SChrome chrome;
+    Hyprhome::Hud::chrome(VIEW, chrome);
 
     // Ease in with the zoom and settle downward into place.
     const float EASE = PROGRESS * PROGRESS * (3.F - 2.F * PROGRESS);
     box.y -= (1.F - EASE) * 18.F * monitor->m_scale;
 
-    std::vector<SpatialOverview::BarrelShader::SHudRegion> regions;
+    std::vector<Hyprhome::BarrelShader::SHudRegion> regions;
     for (const auto& region : chrome.regions)
         regions.push_back({.screen = {sc<float>(region.screen.x), sc<float>(region.screen.y), sc<float>(region.screen.width), sc<float>(region.screen.height)}, .uv = region.uv});
-    if (SpatialOverview::BarrelShader::updateHud(texture, {sc<float>(box.x), sc<float>(box.y), sc<float>(box.width), sc<float>(box.height)}, EASE, chrome.texture, regions))
+    if (Hyprhome::BarrelShader::updateHud(texture, {sc<float>(box.x), sc<float>(box.y), sc<float>(box.width), sc<float>(box.height)}, EASE, chrome.texture, regions))
         return;
 
     // Without the lens shader, draw the same layers into the frame.

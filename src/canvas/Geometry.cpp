@@ -47,10 +47,10 @@ Vector2D getOverviewPointLocal(PHLMONITOR monitor, const Vector2D& global) {
         return {};
 
     auto        point    = (global - monitor->m_position) * monitor->m_scale;
-    const auto  OVERVIEW = scrollOverviewForMonitor(monitor);
-    const auto  SPATIAL  = OVERVIEW ? dc<CScrollOverview*>(OVERVIEW.get()) : nullptr;
+    const auto  OVERVIEW = canvasForMonitor(monitor);
+    const auto  SPATIAL  = OVERVIEW ? dc<CCanvas*>(OVERVIEW.get()) : nullptr;
     const float PROGRESS = SPATIAL ? SPATIAL->distortionProgress() : 0.F;
-    if (!ScrollOverview::Config::getBarrelEnabled() || SpatialOverview::BarrelShader::shaderPath().empty() || PROGRESS <= 0.F)
+    if (!Hyprhome::Config::getBarrelEnabled() || Hyprhome::BarrelShader::shaderPath().empty() || PROGRESS <= 0.F)
         return point;
 
     const auto SIZE = monitor->m_size * monitor->m_scale;
@@ -59,15 +59,15 @@ Vector2D getOverviewPointLocal(PHLMONITOR monitor, const Vector2D& global) {
 
     Vector2D    centered{point.x / SIZE.x * 2.F - 1.F, point.y / SIZE.y * 2.F - 1.F};
     const float RADIUS2   = centered.x * centered.x + centered.y * centered.y;
-    const float STRENGTH  = ScrollOverview::Config::getBarrelStrength() * PROGRESS;
-    const float EDGESCALE = 1.F + (ScrollOverview::Config::getBarrelEdgeScale() - 1.F) * PROGRESS;
+    const float STRENGTH  = Hyprhome::Config::getBarrelStrength() * PROGRESS;
+    const float EDGESCALE = 1.F + (Hyprhome::Config::getBarrelEdgeScale() - 1.F) * PROGRESS;
     const float FACTOR    = (1.F + STRENGTH * RADIUS2) / EDGESCALE;
     centered              = centered * FACTOR;
     return {(centered.x * 0.5F + 0.5F) * SIZE.x, (centered.y * 0.5F + 0.5F) * SIZE.y};
 }
 
 bool isOverviewPointerOnMonitor(PHLMONITOR monitor) {
-    const auto overview = monitor ? scrollOverviewAt(g_pInputManager->getMouseCoordsInternal()) : SP<IOverview>{};
+    const auto overview = monitor ? canvasAt(g_pInputManager->getMouseCoordsInternal()) : SP<IOverview>{};
     return overview && overview->pMonitor.lock() == monitor;
 }
 
@@ -118,15 +118,15 @@ double overviewBoxCenterDistanceSquared(const CBox& a, const CBox& b) {
     return DX * DX + DY * DY;
 }
 
-PHLWINDOW CScrollOverview::windowAtOverviewPoint(const Vector2D& point) const {
+PHLWINDOW CCanvas::windowAtOverviewPoint(const Vector2D& point) const {
     return canvasDesktopWindowAtPoint(point);
 }
 
-PHLWINDOW CScrollOverview::windowAtOverviewCursor() {
+PHLWINDOW CCanvas::windowAtOverviewCursor() {
     return windowAtOverviewPoint(lastMousePosLocal);
 }
 
-CBox CScrollOverview::canvasDesktopWindowBox(const PHLWINDOW& window, bool atGoal) const {
+CBox CCanvas::canvasDesktopWindowBox(const PHLWINDOW& window, bool atGoal) const {
     const auto MONITOR = pMonitor.lock();
     if (MONITOR && canvasScreenFixedWindow(window))
         return getOverviewGlobalBox(window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT), MONITOR, 1.F, Vector2D{}, false);
@@ -137,7 +137,7 @@ CBox CScrollOverview::canvasDesktopWindowBox(const PHLWINDOW& window, bool atGoa
                                 atGoal ? viewOffset->goal() : viewOffset->value(), false);
 }
 
-CBox CScrollOverview::canvasWorldToScreen(const CBox& world) const {
+CBox CCanvas::canvasWorldToScreen(const CBox& world) const {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
         return world;
@@ -146,7 +146,7 @@ CBox CScrollOverview::canvasWorldToScreen(const CBox& world) const {
     return CBox{MONITOR->m_position + HALF + (world.pos() - MONITOR->m_position - HALF - viewOffset->value()) * ZOOM, world.size() * ZOOM};
 }
 
-std::optional<CBox> CScrollOverview::canvasScreenToWorld(const CBox& screenGlobal, bool atGoal) const {
+std::optional<CBox> CCanvas::canvasScreenToWorld(const CBox& screenGlobal, bool atGoal) const {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || closing)
         return std::nullopt;
@@ -162,9 +162,9 @@ std::optional<CBox> CScrollOverview::canvasScreenToWorld(const CBox& screenGloba
 
 // Whether (nearly) all of a window is on the screens, one or across several,
 // once the canvases have moved to where they are going.
-bool CScrollOverview::canvasWindowOnScreen(const PHLWINDOW& window) {
+bool CCanvas::canvasWindowOnScreen(const PHLWINDOW& window) {
     double visible = 0.0, area = 0.0;
-    for (const auto& overview : scrollOverviews()) {
+    for (const auto& overview : canvases()) {
         const auto* CANVAS  = canvasOf(overview);
         const auto  MONITOR = CANVAS ? CANVAS->canvasMonitor() : nullptr;
         if (!MONITOR)
@@ -179,7 +179,7 @@ bool CScrollOverview::canvasWindowOnScreen(const PHLWINDOW& window) {
     return area > 0.0 && visible >= area * 0.9;
 }
 
-CBox CScrollOverview::canvasDrawnGlobalBox(const PHLWINDOW& window, bool atGoal) const {
+CBox CCanvas::canvasDrawnGlobalBox(const PHLWINDOW& window, bool atGoal) const {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || closing)
         return {};
@@ -190,7 +190,7 @@ CBox CScrollOverview::canvasDrawnGlobalBox(const PHLWINDOW& window, bool atGoal)
     return CBox{MONITOR->m_position + BOX.pos() / SCALE, BOX.size() / SCALE};
 }
 
-PHLWINDOW CScrollOverview::canvasDesktopWindowAtPoint(const Vector2D& point, CBox* renderedBox, Vector2D* surfaceLocal) const {
+PHLWINDOW CCanvas::canvasDesktopWindowAtPoint(const Vector2D& point, CBox* renderedBox, Vector2D* surfaceLocal) const {
 
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
@@ -254,11 +254,11 @@ PHLWINDOW CScrollOverview::canvasDesktopWindowAtPoint(const Vector2D& point, CBo
     return {};
 }
 
-CBox CScrollOverview::snapCanvasWindowBox(const CBox& box, PHLMONITOR monitor) const {
-    if (!ScrollOverview::Config::getCanvasSnapEnabled() || !monitor)
+CBox CCanvas::snapCanvasWindowBox(const CBox& box, PHLMONITOR monitor) const {
+    if (!Hyprhome::Config::getCanvasSnapEnabled() || !monitor)
         return box;
 
-    const float SNAP   = sc<float>(ScrollOverview::Config::getCanvasSnapSize());
+    const float SNAP   = sc<float>(Hyprhome::Config::getCanvasSnapSize());
     auto        result = box;
     // The infinite canvas has one world lattice. Anchoring at an output's
     // origin would shift the snap points whenever monitor positions are not an
@@ -268,7 +268,7 @@ CBox CScrollOverview::snapCanvasWindowBox(const CBox& box, PHLMONITOR monitor) c
     return result;
 }
 
-Vector2D CScrollOverview::overviewPointToGlobal(const Vector2D& pointLocal) const {
+Vector2D CCanvas::overviewPointToGlobal(const Vector2D& pointLocal) const {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
         return pointLocal;

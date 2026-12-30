@@ -25,6 +25,6 @@ def activate(app):
     win.present()
 
 
-app = Gtk.Application(application_id="dev.spatialoverview.wlclick")
+app = Gtk.Application(application_id="dev.hyprhome.wlclick")
 app.connect("activate", activate)
 app.run(None)

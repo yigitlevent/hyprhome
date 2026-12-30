@@ -28,7 +28,7 @@ ECanvasWindowCategory canvasWindowCategory(const PHLWINDOW& window);
 // search palette that ranks every window as you type, while the camera and
 // keyboard focus follow the best match. Its state is shared by all monitors;
 // only the output that owns keyboard focus draws the palette.
-namespace SpatialOverview::Navigator {
+namespace Hyprhome::Navigator {
 
     struct SResult {
         PHLWINDOWREF        window;

@@ -5,7 +5,7 @@
 #include <pango/pangocairo.h>
 
 // The list of keys under the search box.
-namespace SpatialOverview::Hud {
+namespace Hyprhome::Hud {
     namespace {
         struct SHelpRow {
             const char* keys;
@@ -18,20 +18,17 @@ namespace SpatialOverview::Hud {
         };
 
         const std::vector<SHelpSection>& helpLeft() {
-            static const SHelpSection FIND{"Find",
-                                           {{"Type", "Search"},
-                                            {"↑ ↓", "Move in results"},
-                                            {"⇥ ⇧⇥", "Next / prev"},
-                                            {"⌃1-9", "Jump to result"},
-                                            {"↵", "Go to window"},
-                                            {"⇧↵", "Bring it here"},
-                                            {"Esc", "Clear, then back"}}};
-            static const SHelpSection PLACES{
-                "Places", {{"Super 1-0", "Go to a place"}, {"Super ⇥ ⇧⇥", "Next / prev place"}, {"Super ⇧ 1-0", "Take window along"}, {"Super ⇧ Alt 1-0", "Send window there"}}};
+            static const SHelpSection              FIND{"Find",
+                                                        {{"Type", "Search"},
+                                                         {"↑ ↓", "Move in results"},
+                                                         {"⇥ ⇧⇥", "Next / prev"},
+                                                         {"⌃1-9", "Jump to result"},
+                                                         {"↵", "Go to window"},
+                                                         {"⇧↵", "Bring it here"},
+                                                         {"Esc", "Clear, then back"}}};
             static const SHelpSection              MOUSE{"Mouse", {{"Click", "Go to window"}, {"Drag", "Move or pan"}, {"Wheel", "Zoom"}, {"Minimap", "Jump"}}};
-            static const std::vector<SHelpSection> WITHPLACES{FIND, PLACES, MOUSE};
-            static const std::vector<SHelpSection> WITHOUT{FIND, MOUSE};
-            return false ? WITHPLACES : WITHOUT;
+            static const std::vector<SHelpSection> SECTIONS{FIND, MOUSE};
+            return SECTIONS;
         }
 
         const std::vector<SHelpSection>& helpRight() {

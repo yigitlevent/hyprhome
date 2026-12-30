@@ -27,10 +27,10 @@ inline bool windowIsPinned(const PHLWINDOW& w) {
     return w && (w->m_state & Desktop::View::WINDOW_STATE_PINNED);
 }
 
-inline HANDLE SCROLLOVERVIEW_HANDLE = nullptr;
+inline HANDLE HYPRHOME_HANDLE = nullptr;
 
-bool ensureScrollOverviewHooks();
-void disableScrollOverviewHooks();
+bool ensureCanvasHooks();
+void disableCanvasHooks();
 
 // Set once the plugin is being removed: nothing new may start.
 inline bool g_unloading = false;

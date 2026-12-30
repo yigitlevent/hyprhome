@@ -10,7 +10,7 @@
 // app id is matched to a .desktop entry (by StartupWMClass, file name, or the
 // URL host of an Omarchy web app), and its Icon= is looked up in the current
 // icon theme, the themes it inherits, hicolor, and pixmaps.
-namespace SpatialOverview::Icons {
+namespace Hyprhome::Icons {
 
     // A cairo image of roughly `size` device pixels (SVGs are rendered at that
     // size), or nullptr when the app has no findable icon. Owned by the cache.

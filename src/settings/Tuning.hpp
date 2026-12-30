@@ -10,9 +10,9 @@
 // live, so the tuner, the config and the renderers agree on limits.
 //
 // The tuner writes what it changes to a small Lua file that the user's
-// spatialoverview.lua applies after its own settings (see filePath()), so a
+// hyprhome.lua applies after its own settings (see filePath()), so a
 // value set live survives `hyprctl reload` and restarts.
-namespace SpatialOverview::Tuning {
+namespace Hyprhome::Tuning {
 
     enum class EKind : unsigned char {
         FLOAT,
@@ -22,7 +22,7 @@ namespace SpatialOverview::Tuning {
     };
 
     struct SParam {
-        const char*              key;     // below plugin:spatialoverview:, e.g. "distortion:strength"
+        const char*              key;     // below plugin:hyprhome:, e.g. "distortion:strength"
         const char*              section; // group heading in the tuner
         const char*              label;
         const char*              description; // for keys registered here

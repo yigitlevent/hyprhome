@@ -15,7 +15,7 @@ SESSION = {"instance": "another", "saved": "", "windows": [
     window("max", 3, [0, 0], [1000, 1000], fullscreen=1), window("under", 3, [1000, 0], [1000, 1000]),
     window("named", "name:work", [0, 0], [1000, 1000]), window("alone", 1, [0, 0], [1000, 1000])]}
 FILES = {"state/hyprhome/session.json": json.dumps(SESSION)}
-LUA = 'hl.plugin.spatialoverview.restore({{ enabled = {}, program = "{}", skip = {{ "secret" }}, wait = 30 }})'
+LUA = 'hl.plugin.hyprhome.restore({{ enabled = {}, program = "{}", skip = {{ "secret" }}, wait = 30 }})'
 
 with Desk("login-off", LUA.format("false", RESTORE), FILES) as d:
     time.sleep(5)

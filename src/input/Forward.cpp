@@ -24,13 +24,13 @@ bool isPointOnTopLayer(PHLMONITOR monitor, const Vector2D& MOUSECOORDS) {
     PHLLS    layerSurface;
 
     const auto isAnimatedChrome = [&monitor](const PHLLS& surface) {
-        const auto overview = scrollOverviewForMonitor(monitor);
-        const auto spatial  = overview ? dynamic_cast<CScrollOverview*>(overview.get()) : nullptr;
-        if (!surface || !spatial || !ScrollOverview::Config::getChromeAnimationEnabled() || spatial->overviewProgress() <= 0.001F)
+        const auto overview = canvasForMonitor(monitor);
+        const auto spatial  = overview ? dynamic_cast<CCanvas*>(overview.get()) : nullptr;
+        if (!surface || !spatial || !Hyprhome::Config::getChromeAnimationEnabled() || spatial->overviewProgress() <= 0.001F)
             return false;
 
-        const auto TOPNS    = ScrollOverview::Config::getChromeTopNamespace();
-        const auto BOTTOMNS = ScrollOverview::Config::getChromeBottomNamespace();
+        const auto TOPNS    = Hyprhome::Config::getChromeTopNamespace();
+        const auto BOTTOMNS = Hyprhome::Config::getChromeBottomNamespace();
         return (!TOPNS.empty() && surface->m_namespace == TOPNS) || (!BOTTOMNS.empty() && surface->m_namespace == BOTTOMNS);
     };
 
@@ -63,8 +63,8 @@ bool sessionLocked() {
     return g_pSessionLockManager && g_pSessionLockManager->isSessionLocked();
 }
 
-void CScrollOverview::forwardCanvasPointerMotion(uint32_t timeMs) {
-    if (!ScrollOverview::Config::getCanvasDirectInput() || spacePanHeld || scrollingPanPointerDown || dragActiveWindow || resizeActiveWindow)
+void CCanvas::forwardCanvasPointerMotion(uint32_t timeMs) {
+    if (!Hyprhome::Config::getCanvasDirectInput() || spacePanHeld || scrollingPanPointerDown || dragActiveWindow || resizeActiveWindow)
         return;
 
     CBox       BOX;
@@ -133,14 +133,14 @@ void CScrollOverview::forwardCanvasPointerMotion(uint32_t timeMs) {
     g_pSeatManager->sendPointerMotion(timeMs ? timeMs : Time::millis(Time::steadyNow()), SURFACELOCAL);
     g_pSeatManager->sendPointerFrame();
 
-    if (ScrollOverview::Config::getCanvasHoverFocus() && !(SpatialOverview::Navigator::isOpen()) && !hoverFocusSettling && canvasForwardedPointerButtons.empty() &&
-        WINDOW != PREVIOUSWINDOW && !isX11Menu(WINDOW)) {
+    if (Hyprhome::Config::getCanvasHoverFocus() && !(Hyprhome::Navigator::isOpen()) && !hoverFocusSettling && canvasForwardedPointerButtons.empty() && WINDOW != PREVIOUSWINDOW &&
+        !isX11Menu(WINDOW)) {
         selectOverviewWindow(WINDOW, true);
     }
 }
 
-bool CScrollOverview::forwardCanvasPointerButton(const IPointer::SButtonEvent& event) {
-    if (!ScrollOverview::Config::getCanvasDirectInput())
+bool CCanvas::forwardCanvasPointerButton(const IPointer::SButtonEvent& event) {
+    if (!Hyprhome::Config::getCanvasDirectInput())
         return false;
 
     if (event.state == WL_POINTER_BUTTON_STATE_PRESSED)
@@ -166,8 +166,8 @@ bool CScrollOverview::forwardCanvasPointerButton(const IPointer::SButtonEvent& e
     return true;
 }
 
-bool CScrollOverview::forwardCanvasPointerAxis(const IPointer::SAxisEvent& event) {
-    if (!ScrollOverview::Config::getCanvasDirectInput())
+bool CCanvas::forwardCanvasPointerAxis(const IPointer::SAxisEvent& event) {
+    if (!Hyprhome::Config::getCanvasDirectInput())
         return false;
 
     forwardCanvasPointerMotion(event.timeMs);
@@ -184,7 +184,7 @@ bool CScrollOverview::forwardCanvasPointerAxis(const IPointer::SAxisEvent& event
         return true;
     }
 
-    const double  factor           = std::max(0.0, sc<double>(ScrollOverview::Config::getMouseScrollFactor()));
+    const double  factor           = std::max(0.0, sc<double>(Hyprhome::Config::getMouseScrollFactor()));
     const double  scaledV120       = sc<double>(event.deltaDiscrete) * factor;
     const int32_t value120         = sc<int32_t>(scaledV120 >= 0.0 ? scaledV120 + 0.5 : scaledV120 - 0.5);
     const bool    directionChanged = value120 != 0 && canvasWheelValue120Accum != 0 && ((value120 > 0) != (canvasWheelValue120Accum > 0));
@@ -203,7 +203,7 @@ bool CScrollOverview::forwardCanvasPointerAxis(const IPointer::SAxisEvent& event
     return true;
 }
 
-void CScrollOverview::requestInputFrame() {
+void CCanvas::requestInputFrame() {
     if (closing)
         return;
 
@@ -218,7 +218,7 @@ void CScrollOverview::requestInputFrame() {
 // With navigator.pointer off, what is under the pointer decides: scrolling over
 // a window is for its app, over empty canvas it zooms or pans. One continuous
 // scroll keeps its meaning, even if a window slides under the pointer.
-bool CScrollOverview::canvasTakesScroll() {
+bool CCanvas::canvasTakesScroll() {
     const auto NOW = Time::steadyNow();
     if (NOW - lastCanvasScroll > std::chrono::milliseconds(250))
         canvasOwnsScroll = !windowAtOverviewPoint(getOverviewMousePosLocal(pMonitor.lock()));
@@ -230,7 +230,7 @@ bool CScrollOverview::canvasTakesScroll() {
 // own, a text beam). The override is global, as is what the canvases last
 // set (g_canvasCursorShape), so the canvas only sets one while it is using
 // the pointer itself.
-void CScrollOverview::setCanvasCursor(const std::string& shape) {
+void CCanvas::setCanvasCursor(const std::string& shape) {
     if (shape == g_canvasCursorShape)
         return;
     g_canvasCursorShape = shape;

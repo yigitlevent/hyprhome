@@ -2,18 +2,18 @@
 
 // One canvas, for one screen: opening, closing and what it keeps between the two.
 
-CScrollOverview*                                 g_pointerGrabOverview = nullptr;
+CCanvas*                                         g_pointerGrabOverview = nullptr;
 static std::unordered_map<std::string, Vector2D> g_canvasCameraBookmarks;
 // The first canvas of a compositor session restores remembered homes for a
 // short while, so apps started at login find their places as they appear.
 static bool             g_canvasMemoryStarted = false;
 static wl_event_source* g_canvasMemoryTimer   = nullptr;
 
-void removeOverview(CScrollOverview* overview) {
+void removeOverview(CCanvas* overview) {
     const auto PMONITOR = overview ? overview->pMonitor.lock() : PHLMONITOR{};
-    unregisterScrollOverview(overview);
-    if (scrollOverviews().empty())
-        disableScrollOverviewHooks();
+    unregisterCanvas(overview);
+    if (canvases().empty())
+        disableCanvasHooks();
 
     if (PMONITOR) {
         PMONITOR->recheckSolitary();
@@ -21,15 +21,15 @@ void removeOverview(CScrollOverview* overview) {
     }
 }
 
-CScrollOverview* canvasOf(const SP<IOverview>& overview) {
-    return overview ? dynamic_cast<CScrollOverview*>(overview.get()) : nullptr;
+CCanvas* canvasOf(const SP<IOverview>& overview) {
+    return overview ? dynamic_cast<CCanvas*>(overview.get()) : nullptr;
 }
 
-CScrollOverview* activeCanvasOverview() {
-    return canvasOf(activeScrollOverview());
+CCanvas* activeCanvasOverview() {
+    return canvasOf(activeCanvas());
 }
 
-CScrollOverview::~CScrollOverview() {
+CCanvas::~CCanvas() {
     if (g_pointerGrabOverview == this)
         g_pointerGrabOverview = nullptr;
     transferSharedStateOwnership();
@@ -59,7 +59,7 @@ CScrollOverview::~CScrollOverview() {
     if (MONITOR)
         g_canvasCameraBookmarks[MONITOR->m_name] = viewOffset->goal();
     endNavigatorSessionIfIdle();
-    if (scrollOverviews().empty()) {
+    if (canvases().empty()) {
         if (!g_overviewMonitorTeardown)
             finishCanvasHandedDrag(); // nobody is left to see the button come up
         // Re-tiling while an output is being torn down trips the layout's
@@ -76,7 +76,7 @@ CScrollOverview::~CScrollOverview() {
         // now, not when the last canvas closes.
         if (MONITOR && !g_overviewMonitorTeardown && !canvasSteppedAside(MONITOR)) {
             restoreCanvasNativeLayout(MONITOR);
-            for (const auto& overview : scrollOverviews()) {
+            for (const auto& overview : canvases()) {
                 if (auto* canvas = canvasOf(overview); canvas && !canvas->isClosing()) {
                     canvas->rebuildPending = true;
                     canvas->damage();
@@ -87,14 +87,14 @@ CScrollOverview::~CScrollOverview() {
     }
     if (const auto MONITOR = pMonitor.lock())
         MONITOR->m_blurFBDirty = true;
-    SpatialOverview::BarrelShader::disable();
+    Hyprhome::BarrelShader::disable();
 }
 
-CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) : startedOn(startedOn_), swipe(swipe_) {
+CCanvas::CCanvas(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) : startedOn(startedOn_), swipe(swipe_) {
     const auto PMONITOR = monitor_ ? monitor_ : (startedOn_ && startedOn_->m_monitor ? startedOn_->m_monitor.lock() : Desktop::focusState()->monitor());
     pMonitor            = PMONITOR;
-    SpatialOverview::BarrelShader::enable();
-    sharedStateOwner = scrollOverviews().empty();
+    Hyprhome::BarrelShader::enable();
+    sharedStateOwner = canvases().empty();
 
     applyWorkspaceAnimationOverrides();
     if (sharedStateOwner)
@@ -106,15 +106,15 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
 
     const auto WINDOWSMOVECONFIG = Config::animationTree()->getAnimationPropertyConfig("windowsMove");
     const auto WINDOWSMOVEVALUES = WINDOWSMOVECONFIG && WINDOWSMOVECONFIG->pValues ? WINDOWSMOVECONFIG->pValues.lock() : WINDOWSMOVECONFIG;
-    auto       overviewBezier    = ScrollOverview::Config::getAnimationBezier();
+    auto       overviewBezier    = Hyprhome::Config::getAnimationBezier();
     if (!Animation::mgr()->bezierExists(overviewBezier))
         overviewBezier = WINDOWSMOVEVALUES && Animation::mgr()->bezierExists(WINDOWSMOVEVALUES->internalBezier) ? WINDOWSMOVEVALUES->internalBezier : "default";
 
     overviewAnimationConfig                  = makeShared<Hyprutils::Animation::SAnimationPropertyConfig>();
     overviewAnimationConfig->overridden      = true;
     overviewAnimationConfig->internalBezier  = overviewBezier;
-    overviewAnimationConfig->internalSpeed   = ScrollOverview::Config::getAnimationSpeed();
-    overviewAnimationConfig->internalEnabled = ScrollOverview::Config::getAnimationEnabled();
+    overviewAnimationConfig->internalSpeed   = Hyprhome::Config::getAnimationSpeed();
+    overviewAnimationConfig->internalEnabled = Hyprhome::Config::getAnimationEnabled();
     overviewAnimationConfig->internalStyle   = "";
     overviewAnimationConfig->pValues         = overviewAnimationConfig;
 
@@ -124,8 +124,8 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
 
     if (pMonitor && g_canvasCameraBookmarks.contains(pMonitor->m_name))
         viewOffset->setValueAndWarp(g_canvasCameraBookmarks.at(pMonitor->m_name));
-    else if (pMonitor && ScrollOverview::Config::getCanvasRememberLayout()) {
-        if (const auto CAMERA = SpatialOverview::Memory::camera(pMonitor->m_name))
+    else if (pMonitor && Hyprhome::Config::getCanvasRememberLayout()) {
+        if (const auto CAMERA = Hyprhome::Memory::camera(pMonitor->m_name))
             viewOffset->setValueAndWarp(*CAMERA);
     }
 
@@ -134,7 +134,7 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
     viewOffset->setUpdateCallback([this](auto) { damage(); });
 
     if (!swipe) {
-        *scale              = ScrollOverview::Config::getCanvasInitialZoom();
+        *scale              = Hyprhome::Config::getCanvasInitialZoom();
         *transitionProgress = 1.F;
     }
 
@@ -185,19 +185,19 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
     syncSelectionToViewport();
 }
 
-void CScrollOverview::refreshCanvasSettings() {
+void CCanvas::refreshCanvasSettings() {
     syncAnimationConfig();
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || closing)
         return;
 
     const auto CENTER = CBox{{}, MONITOR->m_size * MONITOR->m_scale}.middle();
-    zoomCanvasAt(CENTER, ScrollOverview::Config::getCanvasInitialZoom(), true);
+    zoomCanvasAt(CENTER, Hyprhome::Config::getCanvasInitialZoom(), true);
     markBlurDirty();
     damage();
 }
 
-// ---- State for scripts and tests (hyprctl spatialoverview) --------------------------
+// ---- State for scripts and tests (hyprctl hyprhome) --------------------------
 std::string jsonString(const std::string& text) {
     std::string out = "\"";
     for (const char c : text) {
@@ -211,13 +211,13 @@ std::string jsonString(const std::string& text) {
     return out + "\"";
 }
 
-void CScrollOverview::transferSharedStateOwnership() {
+void CCanvas::transferSharedStateOwnership() {
     if (!sharedStateOwner)
         return;
 
-    CScrollOverview* successor = nullptr;
-    for (const auto& overview : scrollOverviews()) {
-        auto* candidate = overview ? dynamic_cast<CScrollOverview*>(overview.get()) : nullptr;
+    CCanvas* successor = nullptr;
+    for (const auto& overview : canvases()) {
+        auto* candidate = overview ? dynamic_cast<CCanvas*>(overview.get()) : nullptr;
         if (candidate && candidate != this && !candidate->closing) {
             successor = candidate;
             break;
@@ -245,7 +245,7 @@ void CScrollOverview::transferSharedStateOwnership() {
     sharedStateOwner = false;
 }
 
-void CScrollOverview::close() {
+void CCanvas::close() {
     if (closeApplied)
         return;
 
@@ -257,7 +257,7 @@ void CScrollOverview::close() {
 
     closeApplied = true;
 
-    const bool ACTIVATESELECTION = activeScrollOverview().get() == this;
+    const bool ACTIVATESELECTION = activeCanvas().get() == this;
     setClosing(true);
     endNavigatorSessionIfIdle();
 
@@ -266,7 +266,7 @@ void CScrollOverview::close() {
     const auto finishClose = [&](const PHLWORKSPACE& finalWorkspace, const PHLWINDOW& finalWindow) {
         emitFullscreenVisibilityState(getOverviewFullscreenVisibilityWindow(finalWorkspace, finalWindow), false);
 
-        if (!ScrollOverview::Config::getValue<int>("animations:enabled")) {
+        if (!Hyprhome::Config::getValue<int>("animations:enabled")) {
             forceWorkspaceWindowsDecoRecalc(finalWorkspace ? finalWorkspace : MONITOR->m_activeWorkspace);
             damage();
         }
@@ -307,19 +307,19 @@ void CScrollOverview::close() {
     finishClose(FINALWORKSPACE, FINALWINDOW);
 }
 
-bool CScrollOverview::isClosing() const {
+bool CCanvas::isClosing() const {
     return closing;
 }
 
-float CScrollOverview::overviewProgress() const {
+float CCanvas::overviewProgress() const {
     return transitionProgress ? std::clamp(transitionProgress->value(), 0.F, 1.F) : 0.F;
 }
 
-float CScrollOverview::distortionProgress() const {
-    return std::pow(overviewProgress(), ScrollOverview::Config::getBarrelTransitionPower());
+float CCanvas::distortionProgress() const {
+    return std::pow(overviewProgress(), Hyprhome::Config::getBarrelTransitionPower());
 }
 
-void CScrollOverview::reopen() {
+void CCanvas::reopen() {
     if (!closing)
         return;
 
@@ -328,12 +328,12 @@ void CScrollOverview::reopen() {
     closeApplied = false;
     setClosing(false);
     emitFullscreenVisibilityState(Desktop::focusState()->window(), true);
-    *scale              = ScrollOverview::Config::getCanvasInitialZoom();
+    *scale              = Hyprhome::Config::getCanvasInitialZoom();
     *transitionProgress = 1.F;
     damage();
 }
 
-void CScrollOverview::onPreRender() {
+void CCanvas::onPreRender() {
     if (pMonitor)
         pMonitor->m_solitaryClient.reset();
 
@@ -358,22 +358,22 @@ void CScrollOverview::onPreRender() {
     }
 }
 
-void CScrollOverview::fullRender() {
+void CCanvas::fullRender() {
     return;
 }
 
-void CScrollOverview::syncAnimationConfig() {
+void CCanvas::syncAnimationConfig() {
     if (!overviewAnimationConfig)
         return;
 
     const auto WINDOWSMOVECONFIG = Config::animationTree()->getAnimationPropertyConfig("windowsMove");
     const auto WINDOWSMOVEVALUES = WINDOWSMOVECONFIG && WINDOWSMOVECONFIG->pValues ? WINDOWSMOVECONFIG->pValues.lock() : WINDOWSMOVECONFIG;
-    auto       overviewBezier    = ScrollOverview::Config::getAnimationBezier();
+    auto       overviewBezier    = Hyprhome::Config::getAnimationBezier();
     if (!Animation::mgr()->bezierExists(overviewBezier))
         overviewBezier = WINDOWSMOVEVALUES && Animation::mgr()->bezierExists(WINDOWSMOVEVALUES->internalBezier) ? WINDOWSMOVEVALUES->internalBezier : "default";
 
-    overviewAnimationConfig->internalSpeed   = ScrollOverview::Config::getAnimationSpeed();
-    overviewAnimationConfig->internalEnabled = ScrollOverview::Config::getAnimationEnabled();
+    overviewAnimationConfig->internalSpeed   = Hyprhome::Config::getAnimationSpeed();
+    overviewAnimationConfig->internalEnabled = Hyprhome::Config::getAnimationEnabled();
     if (Animation::mgr()->bezierExists(overviewBezier))
         overviewAnimationConfig->internalBezier = overviewBezier;
 }
@@ -382,7 +382,7 @@ static float hyprlerp(const float& from, const float& to, const float perc) {
     return (to - from) * perc + from;
 }
 
-void CScrollOverview::setClosing(bool closing_) {
+void CCanvas::setClosing(bool closing_) {
     closing = closing_;
     if (closing) {
         transferSharedStateOwnership();
@@ -397,46 +397,46 @@ void CScrollOverview::setClosing(bool closing_) {
         applyWorkspaceAnimationOverrides();
 }
 
-void CScrollOverview::resetSwipe() {
+void CCanvas::resetSwipe() {
     if (closing) {
         close();
         return;
     }
 
-    (*scale)            = ScrollOverview::Config::getCanvasInitialZoom();
+    (*scale)            = Hyprhome::Config::getCanvasInitialZoom();
     *transitionProgress = 1.F;
     m_isSwiping         = false;
 }
 
-void CScrollOverview::onSwipeUpdate(double delta) {
-    const int DISTANCE = ScrollOverview::Config::getGestureDistance();
+void CCanvas::onSwipeUpdate(double delta) {
+    const int DISTANCE = Hyprhome::Config::getGestureDistance();
 
     m_isSwiping = true;
 
     const float PERC = closing ? 1.0 - std::clamp(delta / sc<double>(DISTANCE), 0.0, 1.0) : std::clamp(delta / sc<double>(DISTANCE), 0.0, 1.0);
 
-    const float TARGET = ScrollOverview::Config::getCanvasInitialZoom();
+    const float TARGET = Hyprhome::Config::getCanvasInitialZoom();
     scale->setValueAndWarp(hyprlerp(1.F, TARGET, PERC));
     transitionProgress->setValueAndWarp(PERC);
 }
 
-void CScrollOverview::onSwipeEnd() {
+void CCanvas::onSwipeEnd() {
     if (closing) {
         close();
         return;
     }
 
-    (*scale)            = ScrollOverview::Config::getCanvasInitialZoom();
+    (*scale)            = Hyprhome::Config::getCanvasInitialZoom();
     *transitionProgress = 1.F;
     m_isSwiping         = false;
 }
 
 static int saveCanvasMemory(void*) {
-    if (scrollOverviews().empty() || !ScrollOverview::Config::getCanvasRememberLayout())
+    if (canvases().empty() || !Hyprhome::Config::getCanvasRememberLayout())
         return 0;
 
-    std::vector<SpatialOverview::Memory::SWindowPlacement> placements;
-    std::unordered_set<const void*>                        visited;
+    std::vector<Hyprhome::Memory::SWindowPlacement> placements;
+    std::unordered_set<const void*>                 visited;
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
         if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || !WINDOW->layoutTarget() || !WINDOW->layoutTarget()->floating() || !visited.emplace(WINDOW.get()).second)
@@ -446,14 +446,14 @@ static int saveCanvasMemory(void*) {
 
     // Cameras are remembered where they are heading, not mid-flight.
     std::unordered_map<std::string, Vector2D> cameras;
-    for (const auto& overview : scrollOverviews()) {
+    for (const auto& overview : canvases()) {
         const auto* canvas  = canvasOf(overview);
         const auto  MONITOR = overview ? overview->pMonitor.lock() : PHLMONITOR{};
         if (!canvas || !MONITOR || canvas->isClosing())
             continue;
         cameras[MONITOR->m_name] = canvas->restingCameraOffset();
     }
-    SpatialOverview::Memory::save(placements, cameras);
+    Hyprhome::Memory::save(placements, cameras);
     return 0;
 }
 
@@ -467,8 +467,8 @@ void disarmCanvasTimers() {
     g_canvasMemoryTimer = nullptr;
 }
 
-void CScrollOverview::noteCanvasLayoutChanged() {
-    if (!ScrollOverview::Config::getCanvasRememberLayout() || !g_pCompositor)
+void CCanvas::noteCanvasLayoutChanged() {
+    if (!Hyprhome::Config::getCanvasRememberLayout() || !g_pCompositor)
         return;
     if (!g_canvasMemoryTimer)
         g_canvasMemoryTimer = wl_event_loop_add_timer(g_pCompositor->m_wlEventLoop, saveCanvasMemory, nullptr);
@@ -476,12 +476,12 @@ void CScrollOverview::noteCanvasLayoutChanged() {
         wl_event_source_timer_update(g_canvasMemoryTimer, 600);
 }
 
-bool CScrollOverview::flightDeckAction(const std::string& action) {
+bool CCanvas::flightDeckAction(const std::string& action) {
     if (closing || !pMonitor)
         return false;
     const auto m = pMonitor.lock();
     if (action == "back") {
-        if (SpatialOverview::Navigator::isOpen())
+        if (Hyprhome::Navigator::isOpen())
             revertAllNavigation();
         return true;
     }
@@ -496,7 +496,7 @@ bool CScrollOverview::flightDeckAction(const std::string& action) {
         const auto  size   = w->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT).size();
         const float usable = showsNavigatorHud() ? 0.72F : 0.86F;
         const float zoom   = std::min(m->m_size.x * 0.86 / std::max(1.0, size.x), m->m_size.y * usable / std::max(1.0, size.y));
-        *scale             = std::clamp(zoom, ScrollOverview::Config::getCanvasMinZoom(), ScrollOverview::Config::getCanvasMaxZoom());
+        *scale             = std::clamp(zoom, Hyprhome::Config::getCanvasMinZoom(), Hyprhome::Config::getCanvasMaxZoom());
         followCanvasWindow(w, true, true);
         return true;
     }
@@ -523,10 +523,10 @@ bool CScrollOverview::flightDeckAction(const std::string& action) {
     if (action == "search" || action.starts_with("search "))
         return openNavigator(action.size() > 7 ? action.substr(7) : std::string{});
     if (action == "tune") {
-        if (!SpatialOverview::Navigator::isOpen() && !openNavigator(std::string{}))
+        if (!Hyprhome::Navigator::isOpen() && !openNavigator(std::string{}))
             return false;
-        if (!SpatialOverview::Navigator::state().tuner)
-            SpatialOverview::Navigator::openTuner();
+        if (!Hyprhome::Navigator::state().tuner)
+            Hyprhome::Navigator::openTuner();
         damage();
         return true;
     }
@@ -543,22 +543,5 @@ bool CScrollOverview::flightDeckAction(const std::string& action) {
         }
         return nudgeWindow(Desktop::focusState()->window(), VECTOR, true);
     }
-    if (action.starts_with("area ")) {
-        int id = 0;
-        try {
-            id = std::stoi(action.substr(5));
-        } catch (...) { return false; }
-        const auto ws = State::workspaceState()->query().numbered(Workspace::SWorkspaceNumberedID{sc<uint32_t>(id)}).run();
-        if (!ws || workspaceIsSpecial(ws))
-            return false;
-        for (const auto& w : Desktop::windowState()->windows())
-            if (shouldShowOverviewWindow(w) && w->m_workspace == ws)
-                return followCanvasWindow(w, true, true);
-        return false;
-    }
-    // The workspace keys do nothing on the canvas (and succeed, so bindings skip
-    // their fallback).
-    if (action.starts_with("go ") || action.starts_with("send "))
-        return true;
     return false;
 }

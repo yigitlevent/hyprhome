@@ -1,11 +1,11 @@
 [repository]
-name = "phantomat"
-authors = ["kaolti", "yayuuu", "Vaxry"]
+name = "hyprhome"
+authors = ["yigitlevent", "kaolti", "yayuuu", "Vaxry"]
 
-[spatialoverview]
-description = "Phantomat: a zoomable, infinite-canvas window manager for Hyprland."
-authors = ["kaolti", "yayuuu", "Vaxry"]
-output = "spatialoverview.so"
+[hyprhome]
+description = "A zoomable canvas for every monitor, and your windows back after login."
+authors = ["yigitlevent", "kaolti", "yayuuu", "Vaxry"]
+output = "hyprhome.so"
 build = [
     "make all",
 ]

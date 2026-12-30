@@ -10,10 +10,10 @@ The plugin reaches deep into Hyprland internals, so please test a change in a
 nested session before sending it:
 
 ```sh
-make                                   # builds spatialoverview.so
+make                                   # builds hyprhome.so
 make test-tools                        # the virtual mouse some tests use
-python3 tests/navigator-nested.py --plugin spatialoverview.so
-python3 tests/popup-nested.py spatialoverview.so
+python3 tests/navigator-nested.py --plugin hyprhome.so
+python3 tests/popup-nested.py hyprhome.so
 ```
 
 Each test opens Hyprland in a window of its own and closes it again; nothing

@@ -21,7 +21,7 @@
 #include "settings/Config.hpp"
 #include "canvas/IOverview.hpp"
 
-namespace SpatialOverview::Tuning {
+namespace Hyprhome::Tuning {
     namespace {
         using enum EKind;
 
@@ -117,7 +117,7 @@ namespace SpatialOverview::Tuning {
         std::unordered_map<std::string_view, const SParam*> g_index;
 
         std::string fullKey(const SParam& param) {
-            return std::string{"plugin:spatialoverview:"} + param.key;
+            return std::string{"plugin:hyprhome:"} + param.key;
         }
 
         std::string lowerAscii(std::string value) {
@@ -227,9 +227,9 @@ namespace SpatialOverview::Tuning {
             entries[key] = value;
 
             std::ostringstream out;
-            out << "-- Written by the Phantomat tuner (Ctrl+, in the zoomed-out canvas).\n"
-                   "-- Applied after spatialoverview.lua, so these win. Delete a line to hand\n"
-                   "-- that setting back to spatialoverview.lua.\n"
+            out << "-- Written by the hyprhome tuner (Ctrl+, in the zoomed-out canvas).\n"
+                   "-- Applied after hyprhome.lua, so these win. Delete a line to hand\n"
+                   "-- that setting back to hyprhome.lua.\n"
                    "return {\n";
             for (const auto& [name, text] : entries)
                 out << std::format("  [\"{}\"] = {},\n", name, text);
@@ -255,20 +255,20 @@ namespace SpatialOverview::Tuning {
                 // value is speed multiplier (e.g. 2.0x). Convert to duration in deciseconds: 8.0 / value.
                 float durationDs = sc<float>(value > 1e-4 ? (8.0 / value) : 8.0);
                 durationDs       = std::clamp(durationDs, 0.1F, 30.0F);
-                ScrollOverview::Config::setValue(KEY, durationDs);
-                for (const auto& overview : scrollOverviews()) {
+                Hyprhome::Config::setValue(KEY, durationDs);
+                for (const auto& overview : canvases()) {
                     if (overview)
                         overview->syncAnimationConfig();
                 }
                 return;
             }
             switch (param.kind) {
-                case BOOL: ScrollOverview::Config::setValue(KEY, value >= 0.5); break;
-                case INT: ScrollOverview::Config::setValue(KEY, sc<int>(std::llround(value))); break;
-                default: ScrollOverview::Config::setValue(KEY, sc<float>(value)); break;
+                case BOOL: Hyprhome::Config::setValue(KEY, value >= 0.5); break;
+                case INT: Hyprhome::Config::setValue(KEY, sc<int>(std::llround(value))); break;
+                default: Hyprhome::Config::setValue(KEY, sc<float>(value)); break;
             }
             if (std::string_view(param.key) == "animation:enabled") {
-                for (const auto& overview : scrollOverviews()) {
+                for (const auto& overview : canvases()) {
                     if (overview)
                         overview->syncAnimationConfig();
                 }
@@ -296,25 +296,25 @@ namespace SpatialOverview::Tuning {
                 continue;
             const auto KEY = fullKey(param);
             switch (param.kind) {
-                case BOOL: HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE, makeShared<CBoolValue>(KEY.c_str(), param.description, param.def >= 0.5)); break;
+                case BOOL: HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CBoolValue>(KEY.c_str(), param.description, param.def >= 0.5)); break;
                 case INT:
-                    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
+                    HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE,
                                                   makeShared<CIntValue>(KEY.c_str(), param.description, sc<Hyprlang::INT>(param.def),
                                                                         SIntValueOptions{.min = sc<Hyprlang::INT>(param.min), .max = sc<Hyprlang::INT>(param.max)}));
                     break;
                 default:
-                    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
+                    HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE,
                                                   makeShared<CFloatValue>(KEY.c_str(), param.description, sc<float>(param.def),
                                                                           SFloatValueOptions{.min = sc<float>(param.min), .max = sc<float>(param.max)}));
                     break;
             }
         }
         HyprlandAPI::addConfigValueV2(
-            SCROLLOVERVIEW_HANDLE,
-            makeShared<CStringValue>("plugin:spatialoverview:navigator:search_border_color", "search field border and glow color: accent, or #rrggbb", Hyprlang::STRING{"accent"}));
-        HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                      makeShared<CStringValue>("plugin:spatialoverview:navigator:tuning_file",
-                                                               "where the live tuner saves; empty for $XDG_CONFIG_HOME/hypr/spatialoverview-tuning.lua", Hyprlang::STRING{""}));
+            HYPRHOME_HANDLE,
+            makeShared<CStringValue>("plugin:hyprhome:navigator:search_border_color", "search field border and glow color: accent, or #rrggbb", Hyprlang::STRING{"accent"}));
+        HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE,
+                                      makeShared<CStringValue>("plugin:hyprhome:navigator:tuning_file",
+                                                               "where the live tuner saves; empty for $XDG_CONFIG_HOME/hypr/hyprhome-tuning.lua", Hyprlang::STRING{""}));
     }
 
     double get(const SParam& param) {
@@ -322,9 +322,9 @@ namespace SpatialOverview::Tuning {
         double     value;
         switch (param.kind) {
             case COLOR: return 0.0;
-            case BOOL: value = ScrollOverview::Config::getValue<bool>(KEY) ? 1.0 : 0.0; break;
-            case INT: value = ScrollOverview::Config::getValue<int>(KEY); break;
-            default: value = ScrollOverview::Config::getValue<float>(KEY); break;
+            case BOOL: value = Hyprhome::Config::getValue<bool>(KEY) ? 1.0 : 0.0; break;
+            case INT: value = Hyprhome::Config::getValue<int>(KEY); break;
+            default: value = Hyprhome::Config::getValue<float>(KEY); break;
         }
         if (std::string_view(param.key) == "animation:speed") {
             // In Hyprland, animation:speed is duration in deciseconds (default 8.0ds = 0.8s).
@@ -353,7 +353,7 @@ namespace SpatialOverview::Tuning {
             if (next == PREVIOUS)
                 return false;
             g_sessionStartText.try_emplace(param.key, PREVIOUS);
-            g_textOverrides[param.key] = {.value = next, .base = ScrollOverview::Config::getValue<std::string>(fullKey(param))};
+            g_textOverrides[param.key] = {.value = next, .base = Hyprhome::Config::getValue<std::string>(fullKey(param))};
             writeFile(param.key, "\"" + next + "\"");
             return true;
         }
@@ -453,7 +453,7 @@ namespace SpatialOverview::Tuning {
     }
 
     std::string text(const SParam& param) {
-        const auto CONFIGURED = ScrollOverview::Config::getValue<std::string>(fullKey(param));
+        const auto CONFIGURED = Hyprhome::Config::getValue<std::string>(fullKey(param));
         if (const auto IT = g_textOverrides.find(param.key); IT != g_textOverrides.end()) {
             if (IT->second.base == CONFIGURED)
                 return IT->second.value;
@@ -468,7 +468,7 @@ namespace SpatialOverview::Tuning {
     }
 
     std::string filePath() {
-        auto configured = ScrollOverview::Config::getValue<std::string>("plugin:spatialoverview:navigator:tuning_file");
+        auto configured = Hyprhome::Config::getValue<std::string>("plugin:hyprhome:navigator:tuning_file");
         if (!configured.empty())
             return configured;
         std::filesystem::path base;
@@ -478,6 +478,6 @@ namespace SpatialOverview::Tuning {
             base = std::filesystem::path{home} / ".config";
         else
             return {};
-        return (base / "hypr" / "spatialoverview-tuning.lua").string();
+        return (base / "hypr" / "hyprhome-tuning.lua").string();
     }
 }

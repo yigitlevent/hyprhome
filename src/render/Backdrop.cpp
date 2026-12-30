@@ -2,7 +2,7 @@
 
 // The wallpaper behind the canvas, sharp or blurred.
 
-void CScrollOverview::renderGlobalWallpaper(PHLMONITOR monitor, const Time::steady_tp& now) {
+void CCanvas::renderGlobalWallpaper(PHLMONITOR monitor, const Time::steady_tp& now) {
     if (!monitor)
         return;
 
@@ -17,12 +17,12 @@ void CScrollOverview::renderGlobalWallpaper(PHLMONITOR monitor, const Time::stea
     }
 }
 
-void CScrollOverview::updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperMode, const Time::steady_tp& now) {
-    if (!monitor || wallpaperMode == 1 || !ScrollOverview::Config::getBlur())
+void CCanvas::updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperMode, const Time::steady_tp& now) {
+    if (!monitor || wallpaperMode == 1 || !Hyprhome::Config::getBlur())
         return;
 
-    const float BLURSTRENGTH = ScrollOverview::Config::getBlurStrength();
-    const bool  BLURENABLED  = ScrollOverview::Config::getBlur();
+    const float BLURSTRENGTH = Hyprhome::Config::getBlurStrength();
+    const bool  BLURENABLED  = Hyprhome::Config::getBlur();
     if (lastBackdropWallpaperMode != wallpaperMode) {
         backdropBlurDirty         = true;
         lastBackdropWallpaperMode = wallpaperMode;
@@ -41,7 +41,7 @@ void CScrollOverview::updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperM
     const auto RENDERSIZE = monitor->m_transformedSize;
     const auto FBFORMAT   = ctx.m_data.currentFB ? ctx.m_data.currentFB->m_drmFormat : DRM_FORMAT_ARGB8888;
     if (!backdropBlurFB)
-        backdropBlurFB = g_pHyprRenderer->createFB("spatialoverview_backdrop_blur");
+        backdropBlurFB = g_pHyprRenderer->createFB("hyprhome_backdrop_blur");
 
     if (!backdropBlurFB || !backdropBlurFB->isAllocated() || backdropBlurFB->m_size != FBSIZE || backdropBlurFB->m_drmFormat != FBFORMAT) {
         if (backdropBlurFB)
@@ -99,18 +99,18 @@ void CScrollOverview::updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperM
     backdropBlurDirty = false;
 }
 
-CScrollOverview::SBackdropTransform CScrollOverview::canvasBackdropTransform(PHLMONITOR monitor, float renderScale) const {
+CCanvas::SBackdropTransform CCanvas::canvasBackdropTransform(PHLMONITOR monitor, float renderScale) const {
     SBackdropTransform result;
-    if (!monitor || !SpatialOverview::Tuning::flag("parallax:enabled"))
+    if (!monitor || !Hyprhome::Tuning::flag("parallax:enabled"))
         return result;
     // At rest the wallpaper stays exactly where the desktop has it, unless
     // parallax is wanted there too; the zoom-out eases it into its layer.
-    const float PROGRESS = SpatialOverview::Tuning::flag("parallax:desktop") ? 1.F : overviewProgress();
+    const float PROGRESS = Hyprhome::Tuning::flag("parallax:desktop") ? 1.F : overviewProgress();
     if (PROGRESS <= 0.001F)
         return result;
 
-    const double STRENGTH = SpatialOverview::Tuning::number("parallax:strength");
-    const double DEPTH    = SpatialOverview::Tuning::number("parallax:depth");
+    const double STRENGTH = Hyprhome::Tuning::number("parallax:strength");
+    const double DEPTH    = Hyprhome::Tuning::number("parallax:depth");
     const double ZOOM     = std::clamp<double>(renderScale, 0.01, 4.0);
     // The camera is viewOffset from the monitor's home; windows move by that
     // times the zoom, the wallpaper by a fraction of it.
@@ -120,7 +120,7 @@ CScrollOverview::SBackdropTransform CScrollOverview::canvasBackdropTransform(PHL
     return result;
 }
 
-bool CScrollOverview::updateBackdropSharpCache(PHLMONITOR monitor, const Time::steady_tp& now) {
+bool CCanvas::updateBackdropSharpCache(PHLMONITOR monitor, const Time::steady_tp& now) {
     auto& ctx = g_pHyprRenderer->context();
     if (!monitor || !ctx.m_data.currentFB)
         return false;
@@ -129,7 +129,7 @@ bool CScrollOverview::updateBackdropSharpCache(PHLMONITOR monitor, const Time::s
     const auto RENDERSIZE = monitor->m_transformedSize;
     const auto FBFORMAT   = ctx.m_data.currentFB->m_drmFormat;
     if (!backdropSharpFB)
-        backdropSharpFB = g_pHyprRenderer->createFB("spatialoverview_backdrop_sharp");
+        backdropSharpFB = g_pHyprRenderer->createFB("hyprhome_backdrop_sharp");
     if (!backdropSharpFB)
         return false;
     if (!backdropSharpFB->isAllocated() || backdropSharpFB->m_size != FBSIZE || backdropSharpFB->m_drmFormat != FBFORMAT) {
@@ -153,7 +153,7 @@ bool CScrollOverview::updateBackdropSharpCache(PHLMONITOR monitor, const Time::s
 
 // The wallpaper, scaled and shifted, repeated with every other copy mirrored
 // so the canvas can pan forever without a seam.
-void CScrollOverview::renderBackdropTiled(PHLMONITOR monitor, const SP<Render::ITexture>& texture, float alpha, const SBackdropTransform& transform) {
+void CCanvas::renderBackdropTiled(PHLMONITOR monitor, const SP<Render::ITexture>& texture, float alpha, const SBackdropTransform& transform) {
     if (!monitor || !texture || alpha <= 0.001F)
         return;
 
@@ -196,7 +196,7 @@ void CScrollOverview::renderBackdropTiled(PHLMONITOR monitor, const SP<Render::I
     }
 }
 
-void CScrollOverview::renderBackdropBlurCache(PHLMONITOR monitor, float alpha, const SBackdropTransform& transform) {
+void CCanvas::renderBackdropBlurCache(PHLMONITOR monitor, float alpha, const SBackdropTransform& transform) {
     if (!monitor || alpha <= 0.001F || !backdropBlurFB || !backdropBlurFB->isAllocated() || !backdropBlurFB->getTexture())
         return;
 
@@ -217,11 +217,11 @@ void CScrollOverview::renderBackdropBlurCache(PHLMONITOR monitor, float alpha, c
                           fullDamage);
 }
 
-void CScrollOverview::renderCanvasBackgroundDim(PHLMONITOR monitor) {
+void CCanvas::renderCanvasBackgroundDim(PHLMONITOR monitor) {
     if (!monitor)
         return;
 
-    float ALPHA = ScrollOverview::Config::getCanvasBackgroundDim() * overviewProgress();
+    float ALPHA = Hyprhome::Config::getCanvasBackgroundDim() * overviewProgress();
     if (ALPHA <= 0.001F)
         return;
 

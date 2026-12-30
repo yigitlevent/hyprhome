@@ -13,7 +13,7 @@
 // Where windows live on the canvas, remembered across restarts. Entries are
 // keyed by app class and title; a closed window keeps its entry so it can
 // come home when it is opened again.
-namespace SpatialOverview::Memory {
+namespace Hyprhome::Memory {
 
     struct SWindowPlacement {
         PHLWINDOW window;

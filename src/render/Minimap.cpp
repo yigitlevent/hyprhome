@@ -2,15 +2,15 @@
 
 // The small map in the corner, with the tidy button.
 
-CBox CScrollOverview::canvasArrangeButtonBox() const {
+CBox CCanvas::canvasArrangeButtonBox() const {
     const auto MONITOR = pMonitor.lock();
-    if (!ScrollOverview::Config::getCanvasMinimapEnabled() || !MONITOR || overviewProgress() <= 0.001F)
+    if (!Hyprhome::Config::getCanvasMinimapEnabled() || !MONITOR || overviewProgress() <= 0.001F)
         return {};
 
     const float SCALE  = std::max(MONITOR->m_scale, 0.01F);
-    const float WIDTH  = ScrollOverview::Config::getCanvasMinimapWidth() * SCALE;
-    const float HEIGHT = ScrollOverview::Config::getCanvasMinimapHeight() * SCALE;
-    const float MARGIN = ScrollOverview::Config::getCanvasMinimapMargin() * SCALE;
+    const float WIDTH  = Hyprhome::Config::getCanvasMinimapWidth() * SCALE;
+    const float HEIGHT = Hyprhome::Config::getCanvasMinimapHeight() * SCALE;
+    const float MARGIN = Hyprhome::Config::getCanvasMinimapMargin() * SCALE;
     const float SIZE   = 46.F * SCALE;
     const float GAP    = 10.F * SCALE;
     const auto  FULL   = MONITOR->m_size * SCALE;
@@ -18,14 +18,14 @@ CBox CScrollOverview::canvasArrangeButtonBox() const {
     return CBox{PANEL.x - GAP - SIZE, PANEL.y + PANEL.height - SIZE, SIZE, SIZE}.round();
 }
 
-void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
+void CCanvas::renderCanvasMinimap(PHLMONITOR monitor) {
     const float PROGRESS   = overviewProgress();
     const float TRANSITION = PROGRESS;
-    if (!ScrollOverview::Config::getCanvasMinimapEnabled() || !monitor || TRANSITION <= 0.001F) {
+    if (!Hyprhome::Config::getCanvasMinimapEnabled() || !monitor || TRANSITION <= 0.001F) {
         // The lens shader keeps the last minimap it was given: hide it once.
         if (minimapShown) {
             minimapShown = false;
-            SpatialOverview::BarrelShader::updateMinimap(SpatialOverview::BarrelShader::SMinimapData{});
+            Hyprhome::BarrelShader::updateMinimap(Hyprhome::BarrelShader::SMinimapData{});
         }
         return;
     }
@@ -70,9 +70,9 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
     worldBounds->expand(WORLDPADDING);
 
     const float MONITORSCALE = std::max(monitor->m_scale, 0.01F);
-    const float WIDTH        = ScrollOverview::Config::getCanvasMinimapWidth() * MONITORSCALE;
-    const float HEIGHT       = ScrollOverview::Config::getCanvasMinimapHeight() * MONITORSCALE;
-    const float MARGIN       = ScrollOverview::Config::getCanvasMinimapMargin() * MONITORSCALE;
+    const float WIDTH        = Hyprhome::Config::getCanvasMinimapWidth() * MONITORSCALE;
+    const float HEIGHT       = Hyprhome::Config::getCanvasMinimapHeight() * MONITORSCALE;
+    const float MARGIN       = Hyprhome::Config::getCanvasMinimapMargin() * MONITORSCALE;
     const float INSET        = 12.F * MONITORSCALE;
     const auto  FULLSIZE     = monitor->m_size * MONITORSCALE;
     const CBox  PANEL{FULLSIZE.x - MARGIN - WIDTH, FULLSIZE.y - MARGIN - HEIGHT, WIDTH, HEIGHT};
@@ -91,7 +91,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
     };
 
     auto gradientFor = [](const std::string& name, const CHyprColor& fallback) {
-        auto& REF = ScrollOverview::Config::valueRef<Config::IComplexConfigValue>(name);
+        auto& REF = Hyprhome::Config::valueRef<Config::IComplexConfigValue>(name);
         if (REF.good()) {
             if (const auto VALUE = dc<Config::CGradientValueData*>(REF.ptr()); VALUE && !VALUE->m_colors.empty())
                 return *VALUE;
@@ -101,15 +101,15 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
 
     // With the navigator the minimap wears the HUD's colors; otherwise the
     // theme's borders.
-    const bool NAVIGATOR      = ScrollOverview::Config::getNavigatorEnabled();
-    const auto ACTIVEGRADIENT = NAVIGATOR ? Config::CGradientValueData{SpatialOverview::Hud::theme().accent} : gradientFor("general:col.active_border", Colors::WHITE);
+    const bool NAVIGATOR      = Hyprhome::Config::getNavigatorEnabled();
+    const auto ACTIVEGRADIENT = NAVIGATOR ? Config::CGradientValueData{Hyprhome::Hud::theme().accent} : gradientFor("general:col.active_border", Colors::WHITE);
     const auto INACTIVEGRADIENT =
         NAVIGATOR ? Config::CGradientValueData{CHyprColor{0.5F, 0.5F, 0.51F, 1.F}} : gradientFor("general:col.inactive_border", CHyprColor{0.45F, 0.48F, 0.55F, 1.F});
     CHyprColor activeColor   = ACTIVEGRADIENT.m_colors.empty() ? Colors::WHITE : ACTIVEGRADIENT.m_colors.front();
     CHyprColor inactiveColor = INACTIVEGRADIENT.m_colors.empty() ? CHyprColor{0.45F, 0.48F, 0.55F, 1.F} : INACTIVEGRADIENT.m_colors.front();
 
-    const auto                                  FOCUSED = getOverviewWindowToShow(Desktop::focusState()->window());
-    SpatialOverview::BarrelShader::SMinimapData shaderMinimap;
+    const auto                           FOCUSED = getOverviewWindowToShow(Desktop::focusState()->window());
+    Hyprhome::BarrelShader::SMinimapData shaderMinimap;
     const auto toArray  = [](const CBox& box) { return std::array<float, 4>{sc<float>(box.x), sc<float>(box.y), sc<float>(box.width), sc<float>(box.height)}; };
     shaderMinimap.panel = toArray(PANEL.copy().round());
     // The tidy button belongs to the zoomed-out view, not to a passing glance.
@@ -117,7 +117,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
     shaderMinimap.viewport      = toArray(mapWorldBox(VIEWPORTWORLD));
     shaderMinimap.activeColor   = {activeColor.r, activeColor.g, activeColor.b};
     shaderMinimap.inactiveColor = {inactiveColor.r, inactiveColor.g, inactiveColor.b};
-    shaderMinimap.opacity       = ScrollOverview::Config::getCanvasMinimapOpacity();
+    shaderMinimap.opacity       = Hyprhome::Config::getCanvasMinimapOpacity();
     shaderMinimap.transition    = TRANSITION;
 
     visited.clear();
@@ -129,18 +129,18 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
         if (WINDOW == FOCUSED)
             shaderMinimap.focusedIndex = sc<int>(shaderMinimap.windows.size());
         shaderMinimap.windows.emplace_back(toArray(mapWorldBox(WINDOW->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT))));
-        shaderMinimap.windowAlpha.emplace_back(SpatialOverview::Navigator::isMatch(WINDOW) ? 1.F : 0.22F);
+        shaderMinimap.windowAlpha.emplace_back(Hyprhome::Navigator::isMatch(WINDOW) ? 1.F : 0.22F);
     }
 
     // With the barrel shader installed, compose the minimap after the world
     // lens inside the final pass. The render-pass version remains as a flat
     // fallback when distortion is disabled or no screen shader is available.
-    if (SpatialOverview::BarrelShader::updateMinimap(shaderMinimap))
+    if (Hyprhome::BarrelShader::updateMinimap(shaderMinimap))
         return;
 
     CRectPassElement::SRectData background;
     background.box           = PANEL.copy().round();
-    background.color         = CHyprColor{0.025F, 0.03F, 0.045F, ScrollOverview::Config::getCanvasMinimapOpacity() * TRANSITION};
+    background.color         = CHyprColor{0.025F, 0.03F, 0.045F, Hyprhome::Config::getCanvasMinimapOpacity() * TRANSITION};
     background.round         = sc<int>(std::round(14.F * MONITORSCALE));
     background.roundingPower = 2.F;
     Render::IHyprRenderer::currentPass(g_pHyprRenderer->context()).add(makeUnique<CRectPassElement>(background));
@@ -194,7 +194,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
     if (!ARRANGEBUTTON.empty()) {
         CRectPassElement::SRectData buttonBackground;
         buttonBackground.box           = ARRANGEBUTTON;
-        buttonBackground.color         = CHyprColor{0.025F, 0.03F, 0.045F, ScrollOverview::Config::getCanvasMinimapOpacity() * TRANSITION};
+        buttonBackground.color         = CHyprColor{0.025F, 0.03F, 0.045F, Hyprhome::Config::getCanvasMinimapOpacity() * TRANSITION};
         buttonBackground.round         = sc<int>(std::round(10.F * MONITORSCALE));
         buttonBackground.roundingPower = 2.F;
         Render::IHyprRenderer::currentPass(g_pHyprRenderer->context()).add(makeUnique<CRectPassElement>(buttonBackground));
@@ -237,7 +237,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
 }
 
 // A click on the minimap centres the camera there.
-bool CScrollOverview::jumpCanvasMinimap(const Vector2D& rawLocal) {
+bool CCanvas::jumpCanvasMinimap(const Vector2D& rawLocal) {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || !minimapShown)
         return false;
@@ -272,9 +272,9 @@ bool CScrollOverview::jumpCanvasMinimap(const Vector2D& rawLocal) {
 
     worldBounds->expand(std::max(80.F, sc<float>(std::max(worldBounds->width, worldBounds->height)) * 0.06F));
     const float MONITORSCALE = std::max(MONITOR->m_scale, 0.01F);
-    const float WIDTH        = ScrollOverview::Config::getCanvasMinimapWidth() * MONITORSCALE;
-    const float HEIGHT       = ScrollOverview::Config::getCanvasMinimapHeight() * MONITORSCALE;
-    const float MARGIN       = ScrollOverview::Config::getCanvasMinimapMargin() * MONITORSCALE;
+    const float WIDTH        = Hyprhome::Config::getCanvasMinimapWidth() * MONITORSCALE;
+    const float HEIGHT       = Hyprhome::Config::getCanvasMinimapHeight() * MONITORSCALE;
+    const float MARGIN       = Hyprhome::Config::getCanvasMinimapMargin() * MONITORSCALE;
     const float INSET        = 12.F * MONITORSCALE;
     const auto  FULLSIZE     = MONITOR->m_size * MONITORSCALE;
     const CBox  PANEL{FULLSIZE.x - MARGIN - WIDTH, FULLSIZE.y - MARGIN - HEIGHT, WIDTH, HEIGHT};

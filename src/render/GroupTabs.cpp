@@ -6,16 +6,16 @@ namespace OverviewWindow {
         if (!monitor || !window || !window->grouping().group() || window->grouping().group()->size() < 1)
             return;
 
-        const auto PINDICATORHEIGHT = ScrollOverview::Config::getValue<int>("group:groupbar:indicator_height");
-        const auto PINDICATORGAP    = ScrollOverview::Config::getValue<int>("group:groupbar:indicator_gap");
-        const auto PHEIGHT          = ScrollOverview::Config::getValue<int>("group:groupbar:height");
-        const auto PGRADIENTS       = ScrollOverview::Config::getValue<bool>("group:groupbar:gradients");
-        const auto PRENDERTITLES    = ScrollOverview::Config::getValue<bool>("group:groupbar:render_titles");
-        const auto PSTACKED         = ScrollOverview::Config::getValue<bool>("group:groupbar:stacked");
-        const auto PROUNDING        = ScrollOverview::Config::getValue<int>("group:groupbar:rounding");
-        const auto PROUNDINGPOWER   = ScrollOverview::Config::getValue<float>("group:groupbar:rounding_power");
-        const auto POUTERGAP        = ScrollOverview::Config::getValue<int>("group:groupbar:gaps_out");
-        const auto PINNERGAP        = ScrollOverview::Config::getValue<int>("group:groupbar:gaps_in");
+        const auto PINDICATORHEIGHT = Hyprhome::Config::getValue<int>("group:groupbar:indicator_height");
+        const auto PINDICATORGAP    = Hyprhome::Config::getValue<int>("group:groupbar:indicator_gap");
+        const auto PHEIGHT          = Hyprhome::Config::getValue<int>("group:groupbar:height");
+        const auto PGRADIENTS       = Hyprhome::Config::getValue<bool>("group:groupbar:gradients");
+        const auto PRENDERTITLES    = Hyprhome::Config::getValue<bool>("group:groupbar:render_titles");
+        const auto PSTACKED         = Hyprhome::Config::getValue<bool>("group:groupbar:stacked");
+        const auto PROUNDING        = Hyprhome::Config::getValue<int>("group:groupbar:rounding");
+        const auto PROUNDINGPOWER   = Hyprhome::Config::getValue<float>("group:groupbar:rounding_power");
+        const auto POUTERGAP        = Hyprhome::Config::getValue<int>("group:groupbar:gaps_out");
+        const auto PINNERGAP        = Hyprhome::Config::getValue<int>("group:groupbar:gaps_in");
 
         if (PINDICATORHEIGHT <= 0)
             return;
@@ -31,13 +31,12 @@ namespace OverviewWindow {
         const int   rounding      = sc<int>(std::round(PROUNDING * metrics.pxScale));
         CBox        indicatorArea = windowBox.copy().expand(metrics.borderPxScaled);
         indicatorArea.y -= metrics.hyprbarHeightPxScaled;
-        auto* const GROUPCOLACTIVE       = sc<Config::CGradientValueData*>(ScrollOverview::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:col.active").ptr());
-        auto* const GROUPCOLINACTIVE     = sc<Config::CGradientValueData*>(ScrollOverview::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:col.inactive").ptr());
-        auto* const GROUPCOLACTIVELOCKED = sc<Config::CGradientValueData*>(ScrollOverview::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:col.locked_active").ptr());
-        auto* const GROUPCOLINACTIVELOCKED =
-            sc<Config::CGradientValueData*>(ScrollOverview::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:col.locked_inactive").ptr());
-        const auto* const COLACTIVE   = groupLocked ? GROUPCOLACTIVELOCKED : GROUPCOLACTIVE;
-        const auto* const COLINACTIVE = groupLocked ? GROUPCOLINACTIVELOCKED : GROUPCOLINACTIVE;
+        auto* const GROUPCOLACTIVE         = sc<Config::CGradientValueData*>(Hyprhome::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:col.active").ptr());
+        auto* const GROUPCOLINACTIVE       = sc<Config::CGradientValueData*>(Hyprhome::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:col.inactive").ptr());
+        auto* const GROUPCOLACTIVELOCKED   = sc<Config::CGradientValueData*>(Hyprhome::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:col.locked_active").ptr());
+        auto* const GROUPCOLINACTIVELOCKED = sc<Config::CGradientValueData*>(Hyprhome::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:col.locked_inactive").ptr());
+        const auto* const COLACTIVE        = groupLocked ? GROUPCOLACTIVELOCKED : GROUPCOLACTIVE;
+        const auto* const COLINACTIVE      = groupLocked ? GROUPCOLINACTIVELOCKED : GROUPCOLINACTIVE;
 
         float xoff = 0.F;
         float yoff = 0.F;
@@ -81,20 +80,20 @@ namespace OverviewWindow {
         if (!monitor || !window || !window->grouping().group() || window->grouping().group()->size() < 1 || alpha <= 0.F)
             return;
 
-        const auto PRENDERTITLES            = ScrollOverview::Config::getValue<bool>("group:groupbar:render_titles");
-        const auto PTITLEFONTSIZE           = ScrollOverview::Config::getValue<int>("group:groupbar:font_size");
-        const auto PHEIGHT                  = ScrollOverview::Config::getValue<int>("group:groupbar:height");
-        const auto PINDICATORGAP            = ScrollOverview::Config::getValue<int>("group:groupbar:indicator_gap");
-        const auto PINDICATORHEIGHT         = ScrollOverview::Config::getValue<int>("group:groupbar:indicator_height");
-        const auto PSTACKED                 = ScrollOverview::Config::getValue<bool>("group:groupbar:stacked");
-        const auto POUTERGAP                = ScrollOverview::Config::getValue<int>("group:groupbar:gaps_out");
-        const auto PINNERGAP                = ScrollOverview::Config::getValue<int>("group:groupbar:gaps_in");
-        const auto PTEXTOFFSET              = ScrollOverview::Config::getValue<int>("group:groupbar:text_offset");
-        const auto PTEXTPADDING             = ScrollOverview::Config::getValue<int>("group:groupbar:text_padding");
-        const auto PTEXTCOLORACTIVE         = ScrollOverview::Config::getValue<int>("group:groupbar:text_color");
-        const auto PTEXTCOLORINACTIVE       = ScrollOverview::Config::getValue<int>("group:groupbar:text_color_inactive");
-        const auto PTEXTCOLORLOCKEDACTIVE   = ScrollOverview::Config::getValue<int>("group:groupbar:text_color_locked_active");
-        const auto PTEXTCOLORLOCKEDINACTIVE = ScrollOverview::Config::getValue<int>("group:groupbar:text_color_locked_inactive");
+        const auto PRENDERTITLES            = Hyprhome::Config::getValue<bool>("group:groupbar:render_titles");
+        const auto PTITLEFONTSIZE           = Hyprhome::Config::getValue<int>("group:groupbar:font_size");
+        const auto PHEIGHT                  = Hyprhome::Config::getValue<int>("group:groupbar:height");
+        const auto PINDICATORGAP            = Hyprhome::Config::getValue<int>("group:groupbar:indicator_gap");
+        const auto PINDICATORHEIGHT         = Hyprhome::Config::getValue<int>("group:groupbar:indicator_height");
+        const auto PSTACKED                 = Hyprhome::Config::getValue<bool>("group:groupbar:stacked");
+        const auto POUTERGAP                = Hyprhome::Config::getValue<int>("group:groupbar:gaps_out");
+        const auto PINNERGAP                = Hyprhome::Config::getValue<int>("group:groupbar:gaps_in");
+        const auto PTEXTOFFSET              = Hyprhome::Config::getValue<int>("group:groupbar:text_offset");
+        const auto PTEXTPADDING             = Hyprhome::Config::getValue<int>("group:groupbar:text_padding");
+        const auto PTEXTCOLORACTIVE         = Hyprhome::Config::getValue<int>("group:groupbar:text_color");
+        const auto PTEXTCOLORINACTIVE       = Hyprhome::Config::getValue<int>("group:groupbar:text_color_inactive");
+        const auto PTEXTCOLORLOCKEDACTIVE   = Hyprhome::Config::getValue<int>("group:groupbar:text_color_locked_active");
+        const auto PTEXTCOLORLOCKEDINACTIVE = Hyprhome::Config::getValue<int>("group:groupbar:text_color_locked_inactive");
 
         if (!PRENDERTITLES || PHEIGHT <= 0)
             return;
@@ -118,12 +117,11 @@ namespace OverviewWindow {
         const CHyprColor COLORINACTIVE       = PTEXTCOLORINACTIVE == -1 ? COLORACTIVE : CHyprColor(PTEXTCOLORINACTIVE);
         const CHyprColor COLORLOCKEDACTIVE   = PTEXTCOLORLOCKEDACTIVE == -1 ? COLORACTIVE : CHyprColor(PTEXTCOLORLOCKEDACTIVE);
         const CHyprColor COLORLOCKEDINACTIVE = PTEXTCOLORLOCKEDINACTIVE == -1 ? COLORINACTIVE : CHyprColor(PTEXTCOLORLOCKEDINACTIVE);
-        const auto       FONTWEIGHTACTIVE =
-            sc<Config::CFontWeightConfigValueData*>(ScrollOverview::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:font_weight_active").ptr());
+        const auto FONTWEIGHTACTIVE = sc<Config::CFontWeightConfigValueData*>(Hyprhome::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:font_weight_active").ptr());
         const auto FONTWEIGHTINACTIVE =
-            sc<Config::CFontWeightConfigValueData*>(ScrollOverview::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:font_weight_inactive").ptr());
-        const auto TITLEFONTFAMILY = ScrollOverview::Config::getValue<std::string>("group:groupbar:font_family");
-        const auto FONTFAMILY      = TITLEFONTFAMILY != STRVAL_EMPTY ? TITLEFONTFAMILY : ScrollOverview::Config::getValue<std::string>("misc:font_family");
+            sc<Config::CFontWeightConfigValueData*>(Hyprhome::Config::valueRef<Config::IComplexConfigValue>("group:groupbar:font_weight_inactive").ptr());
+        const auto TITLEFONTFAMILY = Hyprhome::Config::getValue<std::string>("group:groupbar:font_family");
+        const auto FONTFAMILY      = TITLEFONTFAMILY != STRVAL_EMPTY ? TITLEFONTFAMILY : Hyprhome::Config::getValue<std::string>("misc:font_family");
 
         float xoff = 0.F;
         float yoff = 0.F;

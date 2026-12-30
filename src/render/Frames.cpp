@@ -73,16 +73,16 @@ static bool layerHasOverviewAnimation(const PHLLS& layer) {
 }
 
 static std::chrono::milliseconds getOverviewIdleFrameInterval() {
-    const int fps = std::clamp<int>(ScrollOverview::Config::getValue<int>("misc:render_unfocused_fps"), 1, 240);
+    const int fps = std::clamp<int>(Hyprhome::Config::getValue<int>("misc:render_unfocused_fps"), 1, 240);
     return std::chrono::milliseconds(std::max(1, 1000 / fps));
 }
 
 // The canvas that paces a window's frames: the one on the window's own
 // monitor if it shows the window, else the first that does. One pacer, so a
 // window spanning two monitors isn't asked for frames twice per refresh.
-const CScrollOverview* CScrollOverview::canvasFrameOwner(const PHLWINDOW& window) {
-    const CScrollOverview* owner = nullptr;
-    for (const auto& overview : scrollOverviews()) {
+const CCanvas* CCanvas::canvasFrameOwner(const PHLWINDOW& window) {
+    const CCanvas* owner = nullptr;
+    for (const auto& overview : canvases()) {
         const auto* CANVAS = canvasOf(overview);
         if (!CANVAS || !CANVAS->canvasDrawsWindow(window))
             continue;
@@ -94,7 +94,7 @@ const CScrollOverview* CScrollOverview::canvasFrameOwner(const PHLWINDOW& window
     return owner;
 }
 
-bool CScrollOverview::canvasDrawsWindow(const PHLWINDOW& window) const {
+bool CCanvas::canvasDrawsWindow(const PHLWINDOW& window) const {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || closing)
         return false;
@@ -102,14 +102,14 @@ bool CScrollOverview::canvasDrawsWindow(const PHLWINDOW& window) const {
     return !BOX.empty() && overviewBoxIntersectsMonitor(BOX, MONITOR);
 }
 
-bool CScrollOverview::shouldAllowRealtimePreviewFrame() const {
+bool CCanvas::shouldAllowRealtimePreviewFrame() const {
     if (lastRealtimePreviewFrame.time_since_epoch().count() == 0)
         return true;
 
     return Time::steadyNow() - lastRealtimePreviewFrame >= OVERVIEW_WINDOW_FRAME_INTERVAL;
 }
 
-bool CScrollOverview::shouldAllowRealtimePreviewSchedule() {
+bool CCanvas::shouldAllowRealtimePreviewSchedule() {
     if (inputFramePending) {
         inputFramePending = false;
         return true;
@@ -140,7 +140,7 @@ bool CScrollOverview::shouldAllowRealtimePreviewSchedule() {
     return false;
 }
 
-void CScrollOverview::schedulePreviewFrameAfter(std::chrono::milliseconds delay) {
+void CCanvas::schedulePreviewFrameAfter(std::chrono::milliseconds delay) {
     if (!realtimePreviewTimer)
         return;
 
@@ -155,11 +155,11 @@ void CScrollOverview::schedulePreviewFrameAfter(std::chrono::milliseconds delay)
     wl_event_source_timer_update(realtimePreviewTimer, DELAY);
 }
 
-void CScrollOverview::scheduleMinimumPreviewFrame() {
+void CCanvas::scheduleMinimumPreviewFrame() {
     schedulePreviewFrameAfter(getOverviewIdleFrameInterval());
 }
 
-void CScrollOverview::scheduleRealtimePreviewFrame() {
+void CCanvas::scheduleRealtimePreviewFrame() {
     const auto NOW     = Time::steadyNow();
     const auto ELAPSED = lastRealtimePreviewFrame.time_since_epoch().count() == 0 ? OVERVIEW_WINDOW_FRAME_INTERVAL :
                                                                                     std::chrono::duration_cast<std::chrono::milliseconds>(NOW - lastRealtimePreviewFrame);
@@ -167,8 +167,8 @@ void CScrollOverview::scheduleRealtimePreviewFrame() {
     schedulePreviewFrameAfter(DELAY);
 }
 
-int CScrollOverview::realtimePreviewTimerCallback(void* data) {
-    const auto OVERVIEW = sc<CScrollOverview*>(data);
+int CCanvas::realtimePreviewTimerCallback(void* data) {
+    const auto OVERVIEW = sc<CCanvas*>(data);
     if (!OVERVIEW)
         return 0;
 
@@ -180,7 +180,7 @@ int CScrollOverview::realtimePreviewTimerCallback(void* data) {
     return 0;
 }
 
-bool CScrollOverview::shouldSuppressRenderDamage() const {
+bool CCanvas::shouldSuppressRenderDamage() const {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || closing)
         return false;
@@ -223,7 +223,7 @@ bool CScrollOverview::shouldSuppressRenderDamage() const {
     return true;
 }
 
-void CScrollOverview::sendOverviewFrameCallbacks(const Time::steady_tp& now) {
+void CCanvas::sendOverviewFrameCallbacks(const Time::steady_tp& now) {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
         return;
@@ -292,7 +292,7 @@ void CScrollOverview::sendOverviewFrameCallbacks(const Time::steady_tp& now) {
     }
 }
 
-bool CScrollOverview::shouldAllowSurfaceFrame(SP<CWLSurfaceResource> surface, const Time::steady_tp& now) {
+bool CCanvas::shouldAllowSurfaceFrame(SP<CWLSurfaceResource> surface, const Time::steady_tp& now) {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || closing || !surface)
         return true;
@@ -334,7 +334,7 @@ bool CScrollOverview::shouldAllowSurfaceFrame(SP<CWLSurfaceResource> surface, co
     if (shouldShowOverviewWindow(window) && !windowIsPinned(window)) {
         if (canvasFrameOwner(window))
             return true;
-        return std::ranges::any_of(scrollOverviews(), [](const auto& overview) {
+        return std::ranges::any_of(canvases(), [](const auto& overview) {
             const auto* CANVAS = canvasOf(overview);
             return CANVAS && CANVAS->sendingOverviewFrameCallbacks;
         });
@@ -354,7 +354,7 @@ bool CScrollOverview::shouldAllowSurfaceFrame(SP<CWLSurfaceResource> surface, co
     return true;
 }
 
-bool CScrollOverview::shouldHandleSurfaceDamage(SP<CWLSurfaceResource> surface) {
+bool CCanvas::shouldHandleSurfaceDamage(SP<CWLSurfaceResource> surface) {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || closing || !surface)
         return true;
@@ -426,7 +426,7 @@ bool CScrollOverview::shouldHandleSurfaceDamage(SP<CWLSurfaceResource> surface) 
     // through). This runs for the first canvas asked (the caller stops at the
     // first false), so it does the work for all of them.
     if (shouldShowOverviewWindow(window) && !windowIsPinned(window) && canvasFrameOwner(window)) {
-        for (const auto& overview : scrollOverviews()) {
+        for (const auto& overview : canvases()) {
             if (auto* canvas = canvasOf(overview); canvas && canvas->canvasDrawsWindow(window)) {
                 canvas->selectedWorkspaceFramePending = true;
                 canvas->damage();

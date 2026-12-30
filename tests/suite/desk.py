@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 APPS = f"{HERE}/apps"
 TOOLS = f"{ROOT}/.build"
-PLUGIN = os.environ.get("TEST_PLUGIN", f"{ROOT}/.build/dev/spatialoverview.so")
+PLUGIN = os.environ.get("TEST_PLUGIN", f"{ROOT}/.build/dev/hyprhome.so")
 RESTORE = os.environ.get("TEST_RESTORE", f"{ROOT}/.build/hyprhome-restore")
 RUNTIME = os.environ["XDG_RUNTIME_DIR"]
 
@@ -38,14 +38,6 @@ for ws, m in ipairs({ "DP-2", "DP-1", "HDMI-A-2", "HDMI-A-1" }) do
 end
 hl.window_rule({ name = "no-maximize", match = { class = ".*" }, suppress_event = "maximize" })
 hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
-"""
-
-# One canvas per screen, as described in the README.
-CANVAS = """
-hl.config({ plugin = { spatialoverview = {
-  distortion = { enabled = false },
-  navigator = { pointer = false },
-} } })
 """
 
 
@@ -85,8 +77,8 @@ class Desk:
         wait(lambda: os.path.exists(f"{RUNTIME}/{sock}"), 15)
         time.sleep(1)
 
-        with open(f"{ROOT}/examples/spatialoverview.lua") as f, open(f"{self.dir}/canvas.lua", "w") as out:
-            out.write(f.read() + CANVAS)
+        with open(f"{ROOT}/examples/hyprhome.lua") as f, open(f"{self.dir}/canvas.lua", "w") as out:
+            out.write(f.read())
         with open(f"{self.dir}/hyprland.lua", "w") as f:
             f.write(f'{CONFIG}\nhl.plugin.load("{PLUGIN}")\ndofile("{self.dir}/canvas.lua")\n{config}')
         env = dict(base, WAYLAND_DISPLAY=sock, XDG_STATE_HOME=f"{self.dir}/state",
@@ -206,17 +198,17 @@ class Desk:
 
     def canvas(self, action, pause=1.2):
         """open | off | toggle, with a screen or "all"."""
-        self.do(f'hl.plugin.spatialoverview.overview("{action}")')
+        self.do(f'hl.plugin.hyprhome.canvas("{action}")')
         time.sleep(pause)
 
     def act(self, action, pause=.6):
         """A canvas action such as "search text"; True if it did something."""
-        reply = self.ctl("eval", f'hl.plugin.spatialoverview._dispatch("canvas", "{action}")')
+        reply = self.ctl("eval", f'hl.plugin.hyprhome._dispatch("canvas", "{action}")')
         time.sleep(pause)
         return reply == "ok"
 
     def state(self):
-        return json.loads(self.ctl("spatialoverview"))
+        return json.loads(self.ctl("hyprhome"))
 
     def opened(self):
         return [s["monitor"] for s in self.state()["screens"]]

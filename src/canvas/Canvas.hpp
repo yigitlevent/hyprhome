@@ -23,10 +23,10 @@
 class CMonitor;
 struct wl_event_source;
 
-class CScrollOverview : public IOverview {
+class CCanvas : public IOverview {
   public:
-    CScrollOverview(PHLWORKSPACE startedOn_, bool swipe = false, PHLMONITOR monitor = {});
-    ~CScrollOverview() override;
+    CCanvas(PHLWORKSPACE startedOn_, bool swipe = false, PHLMONITOR monitor = {});
+    ~CCanvas() override;
 
     void render() override;
     void damage() override;
@@ -96,10 +96,10 @@ class CScrollOverview : public IOverview {
     bool                canvasDrawsWindow(const PHLWINDOW& window) const;
     // Shadows the free function on purpose: everything a canvas does with "its"
     // windows (draw, hit, map, place, search) goes through this one check.
-    bool                          shouldShowOverviewWindow(const PHLWINDOW& window) const;
-    CScrollOverview*              otherCanvasOf(const PHLWINDOW& window) const;
-    static const CScrollOverview* canvasFrameOwner(const PHLWINDOW& window);
-    bool                          canvasPopupFading() const;
+    bool                  shouldShowOverviewWindow(const PHLWINDOW& window) const;
+    CCanvas*              otherCanvasOf(const PHLWINDOW& window) const;
+    static const CCanvas* canvasFrameOwner(const PHLWINDOW& window);
+    bool                  canvasPopupFading() const;
     // X11 windows: where this canvas draws a window (global logical), and
     // making this canvas the one an X11 window reports its position from.
     CBox        canvasDrawnGlobalBox(const PHLWINDOW& window, bool atGoal = false) const; // atGoal: once the camera has arrived
@@ -391,7 +391,7 @@ class CScrollOverview : public IOverview {
 
     bool swipe = false;
 
-    friend class CScrollOverviewPassElement;
+    friend class CCanvasPassElement;
 };
 
 // The shared canvas decouples a window's Hyprland owner from the output whose

@@ -1,20 +1,11 @@
-build/
 .build/
 .cache/
-scrolloverview.so
-spatialoverview.so
-spatialoverview.so.next
+hyprhome.so
+hyprhome.so.next
+__pycache__/
 
 # Nix
-result/
 result
 result-*
 .envrc
 .direnv/
-
-# Flight Deck fixture build outputs
-__pycache__/
-tests/fixtures/x11-probe
-tests/fixtures/pointer-probe
-tests/fixtures/virtual-pointer.c
-tests/fixtures/virtual-pointer.h

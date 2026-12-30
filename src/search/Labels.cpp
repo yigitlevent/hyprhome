@@ -14,7 +14,7 @@
 #include "settings/Tuning.hpp"
 
 // Window labels, the screen corners and the grid tile.
-namespace SpatialOverview::Hud {
+namespace Hyprhome::Hud {
     namespace {
         struct SCachedLabel {
             SLabel   label;
@@ -62,7 +62,7 @@ namespace SpatialOverview::Hud {
         };
         std::vector<SBlock> blocks(3);
 
-        blocks[0].lines.push_back({ui("Phantomat  //  Canvas"), THEME.textDim});
+        blocks[0].lines.push_back({ui("hyprhome  //  Canvas"), THEME.textDim});
 
         blocks[1].right = true;
         blocks[1].lines.push_back(

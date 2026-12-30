@@ -100,7 +100,7 @@ static CBox clampResizedOverviewBoxToWorkspace(const CBox& box, const CBox& work
     return CBox{{left, top}, {right - left, bottom - top}};
 }
 
-CBox CScrollOverview::resizedWindowBox() const {
+CBox CCanvas::resizedWindowBox() const {
     const auto WINDOW  = getOverviewWindowToShow(resizeActiveWindow.lock());
     const auto MONITOR = pMonitor.lock();
     if (!WINDOW || !MONITOR || !WINDOW->isFloating())
@@ -127,13 +127,13 @@ CBox CScrollOverview::resizedWindowBox() const {
     const auto WORKSPACEBOX = getOverviewWorkspaceBox(MONITOR, scale->value(), viewOffset->value());
     const auto BORDERMARGIN = WINDOW->presentation().borderSize() * MONITOR->m_scale * scale->value();
 
-    if (ScrollOverview::Config::getCanvasAllowWindowOverflow())
+    if (Hyprhome::Config::getCanvasAllowWindowOverflow())
         return box;
 
     return clampResizedOverviewBoxToWorkspace(box, WORKSPACEBOX, resizeCorner, BORDERMARGIN);
 }
 
-void CScrollOverview::beginWindowResize() {
+void CCanvas::beginWindowResize() {
     checkpointCanvas();
     const auto WINDOW  = getOverviewWindowToShow(resizePendingWindow.lock());
     const auto MONITOR = pMonitor.lock();
@@ -152,7 +152,7 @@ void CScrollOverview::beginWindowResize() {
     updateWindowResize();
 }
 
-void CScrollOverview::updateWindowResize() {
+void CCanvas::updateWindowResize() {
     const auto WINDOW  = getOverviewWindowToShow(resizeActiveWindow.lock());
     const auto TARGET  = WINDOW ? WINDOW->layoutTarget() : nullptr;
     const auto MONITOR = pMonitor.lock();
@@ -186,7 +186,7 @@ void CScrollOverview::updateWindowResize() {
     damage();
 }
 
-void CScrollOverview::endWindowResize() {
+void CCanvas::endWindowResize() {
     const auto WINDOW  = getOverviewWindowToShow(resizeActiveWindow.lock());
     const auto TARGET  = WINDOW ? WINDOW->layoutTarget() : nullptr;
     const auto MONITOR = pMonitor.lock();

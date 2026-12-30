@@ -16,7 +16,7 @@
 
 #include "search/Navigator.hpp"
 
-namespace SpatialOverview::Memory {
+namespace Hyprhome::Memory {
     namespace {
         struct SEntry {
             std::string klass;
@@ -85,7 +85,7 @@ namespace SpatialOverview::Memory {
             base = state;
         else
             base = std::filesystem::path{std::getenv("HOME") ? std::getenv("HOME") : "/tmp"} / ".local" / "state";
-        return (base / "spatial-overview" / "canvas-memory.tsv").string();
+        return (base / "hyprhome" / "canvas-memory.tsv").string();
     }
 
     std::optional<CBox> claim(const PHLWINDOW& window, bool restoring) {
@@ -178,7 +178,7 @@ namespace SpatialOverview::Memory {
         std::ofstream out{TEMPORARY, std::ios::trunc};
         if (!out)
             return;
-        out << std::fixed << std::setprecision(1) << "# spatial-overview canvas memory v1\n";
+        out << std::fixed << std::setprecision(1) << "# hyprhome canvas memory v1\n";
         for (const auto& [monitor, offset] : g_cameras)
             out << "camera\t" << clean(monitor) << '\t' << offset.x << '\t' << offset.y << '\n';
         for (const auto& entry : g_entries)

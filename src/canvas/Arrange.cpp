@@ -53,7 +53,7 @@ static std::set<std::string> canvasContextTokens(const PHLWINDOW& window) {
     return result;
 }
 
-bool CScrollOverview::arrangeCanvasWindows() {
+bool CCanvas::arrangeCanvasWindows() {
     checkpointCanvas();
     canvasPlacementFailure.clear();
     const auto MONITOR = pMonitor.lock();
@@ -108,7 +108,7 @@ bool CScrollOverview::arrangeCanvasWindows() {
         return false;
     }
 
-    if (ScrollOverview::Config::getCanvasArrangeContextGrouping()) {
+    if (Hyprhome::Config::getCanvasArrangeContextGrouping()) {
         std::map<std::string, std::vector<size_t>> tokenWindows;
         for (size_t i = 0; i < items.size(); ++i) {
             for (const auto& token : items[i].tokens)
@@ -149,9 +149,9 @@ bool CScrollOverview::arrangeCanvasWindows() {
             item.groupKey = canvasCategoryKey(item.category);
     }
 
-    const float GRID           = sc<float>(ScrollOverview::Config::getCanvasGridSize());
-    const float SIMILARITY     = ScrollOverview::Config::getCanvasArrangeSizeSimilarity();
-    const float RESIZELIMIT    = ScrollOverview::Config::getCanvasArrangeResizeLimit();
+    const float GRID           = sc<float>(Hyprhome::Config::getCanvasGridSize());
+    const float SIMILARITY     = Hyprhome::Config::getCanvasArrangeSizeSimilarity();
+    const float RESIZELIMIT    = Hyprhome::Config::getCanvasArrangeResizeLimit();
     const auto  relativeChange = [](const Vector2D& from, const Vector2D& to) {
         return std::max(std::abs(to.x - from.x) / std::max(1.0, from.x), std::abs(to.y - from.y) / std::max(1.0, from.y));
     };
@@ -302,7 +302,7 @@ bool CScrollOverview::arrangeCanvasWindows() {
 
     redrawAll();
     markBlurDirty();
-    for (const auto& overview : scrollOverviews()) {
+    for (const auto& overview : canvases()) {
         if (overview)
             overview->damage();
     }
@@ -314,7 +314,7 @@ bool CScrollOverview::arrangeCanvasWindows() {
 // Loose, slightly random layout of every window from every workspace: each
 // window gets its own cell of a grid sized to the largest window, then drifts
 // randomly inside that cell, so nothing overlaps but nothing lines up either.
-bool CScrollOverview::scatterCanvasWindows() {
+bool CCanvas::scatterCanvasWindows() {
     checkpointCanvas();
     canvasPlacementFailure.clear();
     const auto MONITOR = pMonitor.lock();
@@ -363,7 +363,7 @@ bool CScrollOverview::scatterCanvasWindows() {
     for (const auto& item : items)
         largest = Vector2D{std::max(largest.x, item.size.x), std::max(largest.y, item.size.y)};
 
-    const float  GAP   = sc<float>(ScrollOverview::Config::getCanvasPlacementGap());
+    const float  GAP   = sc<float>(Hyprhome::Config::getCanvasPlacementGap());
     const size_t COUNT = items.size();
     // A little wider than tall, like the screen it is viewed on.
     const size_t COLUMNS = std::max<size_t>(1, sc<size_t>(std::ceil(std::sqrt(sc<double>(COUNT) * 1.3))));
@@ -393,7 +393,7 @@ bool CScrollOverview::scatterCanvasWindows() {
 
     redrawAll();
     markBlurDirty();
-    for (const auto& overview : scrollOverviews()) {
+    for (const auto& overview : canvases()) {
         if (overview)
             overview->damage();
     }
