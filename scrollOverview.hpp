@@ -123,6 +123,8 @@ class CScrollOverview : public IOverview {
     void                canvasClaimX11Window(const PHLWINDOW& window);
     // A client asked to be moved (or resized from an edge) by its own
     // title bar; run the canvas's drag with the button the app was pressed with.
+    bool                takeOverNativeDrag();
+    bool                handOffWindowDrag();
     bool                beginClientWindowGesture(PHLWINDOW window, std::optional<Layout::eRectCorner> resizeEdge);
     PHLMONITOR          canvasMonitor() const {
         return pMonitor.lock();
@@ -164,6 +166,9 @@ class CScrollOverview : public IOverview {
     bool   handleNavigatorKey(const IKeyboard::SKeyEvent& event, uint32_t keysym, Input::ModifierMask mods);
     void   followNavigatorSelection();
     bool   navigatorOwnsPointer() const;
+    bool                canvasTakesScroll();
+    Time::steady_tp     lastCanvasScroll = {};
+    bool                canvasOwnsScroll = false;
     bool   showsNavigatorHud() const;
     void   updateNavigatorHover();
     void   setCanvasCursor(const std::string& shape);

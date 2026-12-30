@@ -4,11 +4,15 @@
 #include <sstream>
 
 #include <hyprland/src/Compositor.hpp>
+#define private public
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
+#undef private
 #include <hyprland/src/config/shared/actions/ConfigActions.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/state/ViewHitTester.hpp>
 #include <hyprland/src/ipc/s1/S1.hpp>
 #include <hyprland/src/xwayland/XSurface.hpp>
 #include <hyprland/src/xwayland/XWayland.hpp>
@@ -51,6 +55,8 @@ static CFunctionHook* g_pScrollDrawTexHook         = nullptr;
 static CFunctionHook* g_pScrollElementDrawTexHook  = nullptr;
 static CFunctionHook* g_pPopupRepositionHook       = nullptr;
 static CFunctionHook* g_pBeginDragTargetHook       = nullptr;
+static CFunctionHook* g_pVisibleOnMonitorHook      = nullptr;
+static CFunctionHook* g_pWindowAtHook              = nullptr;
 static CFunctionHook* g_pX11ConfigureHook          = nullptr;
 static CFunctionHook* g_pX11ConfigureRequestHook   = nullptr;
 static CFunctionHook* g_pX11ClientMessageHook      = nullptr;
@@ -60,6 +66,7 @@ namespace Desktop::View {
 }
 bool canvasRepositionPopup(Desktop::View::CPopup* popup);
 bool canvasTakeClientWindowGesture(const PHLWINDOW& window, std::optional<Layout::eRectCorner> resizeEdge);
+bool canvasWindowBleedsOnto(const PHLWINDOW& window, const PHLMONITOR& monitor);
 CBox canvasX11Configure(void* surface, const CBox& box);
 CBox canvasX11Request(void* window, CBox box);
 SP<CXWaylandSurface> canvasX11SurfaceForXID(uint32_t xid);
@@ -103,6 +110,8 @@ bool ensureScrollOverviewHooks() {
     success      = success && g_pScrollElementDrawTexHook->hook();
     success      = success && g_pPopupRepositionHook->hook();
     success      = success && g_pBeginDragTargetHook->hook();
+    success      = success && g_pVisibleOnMonitorHook->hook();
+    success      = success && g_pWindowAtHook->hook();
     success      = success && g_pX11ConfigureHook->hook();
     success      = success && g_pX11ConfigureRequestHook->hook();
 
@@ -123,6 +132,10 @@ void disableScrollOverviewHooks() {
         g_pX11ConfigureHook->unhook();
     if (g_pBeginDragTargetHook)
         g_pBeginDragTargetHook->unhook();
+    if (g_pVisibleOnMonitorHook)
+        g_pVisibleOnMonitorHook->unhook();
+    if (g_pWindowAtHook)
+        g_pWindowAtHook->unhook();
     if (g_pPopupRepositionHook)
         g_pPopupRepositionHook->unhook();
     if (g_pScrollElementDrawTexHook)
@@ -313,6 +326,27 @@ static void hkBeginDragTarget(void* thisptr, SP<Layout::ITarget> target, eMouseB
             return;
     }
     rc<origBeginDragTarget>(g_pBeginDragTargetHook->m_original)(thisptr, target, mode, edge, exclusiveGrab);
+}
+
+// Canvas windows stay off screens that have no canvas: see
+// canvasWindowBleedsOnto.
+typedef bool (*origVisibleOnMonitor)(Desktop::View::CWindowPresentation*, PHLMONITOR);
+static bool hkVisibleOnMonitor(Desktop::View::CWindowPresentation* thisptr, PHLMONITOR monitor) {
+    if (!scrollOverviews().empty() && canvasWindowBleedsOnto(thisptr->m_window.m_self.lock(), monitor))
+        return false;
+    return rc<origVisibleOnMonitor>(g_pVisibleOnMonitorHook->m_original)(thisptr, monitor);
+}
+
+typedef PHLWINDOW (*origWindowAt)(const Desktop::CViewHitTester*, const Vector2D&, uint16_t, PHLWINDOW);
+static PHLWINDOW hkWindowAt(const Desktop::CViewHitTester* thisptr, const Vector2D& pos, uint16_t properties, PHLWINDOW ignore) {
+    const auto WINDOW = rc<origWindowAt>(g_pWindowAtHook->m_original)(thisptr, pos, properties, ignore);
+    if (!WINDOW || scrollOverviews().empty())
+        return WINDOW;
+    const auto MONITOR = State::monitorState()->query().vec(pos).run();
+    if (!canvasWindowBleedsOnto(WINDOW, MONITOR) || !MONITOR->m_activeWorkspace)
+        return WINDOW;
+    // What is really there: only windows of the screen's own workspace.
+    return thisptr->windowAtWorkspace(pos, MONITOR->m_activeWorkspace, properties, ignore);
 }
 
 // X11 windows report where the canvas draws them; see canvasX11Configure.
@@ -877,6 +911,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pBeginDragTargetHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE,
                                                              findFnOrThrow("beginDragTarget", {"CLayoutManager::beginDragTarget("}),
                                                              rc<void*>(hkBeginDragTarget));
+
+    g_pVisibleOnMonitorHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("visibleOnMonitor", {"CWindowPresentation::visibleOnMonitor("}),
+                                                              rc<void*>(hkVisibleOnMonitor));
+    g_pWindowAtHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("windowAt", {"CViewHitTester::windowAt("}), rc<void*>(hkWindowAt));
 
     g_pX11ConfigureHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("configure", {"CXWaylandSurface::configure("}),
                                                           rc<void*>(hkX11Configure));

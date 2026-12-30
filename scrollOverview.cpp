@@ -43,6 +43,7 @@
 #include <hyprland/src/layout/algorithm/Algorithm.hpp>
 #include <hyprland/src/layout/space/Space.hpp>
 #include <hyprland/src/layout/target/Target.hpp>
+#include <hyprland/src/layout/algorithm/tiled/dwindle/DwindleAlgorithm.hpp>
 #include <hyprland/src/layout/algorithm/tiled/scrolling/ScrollingAlgorithm.hpp>
 #include <hyprland/src/desktop/state/GlobalWindowController.hpp>
 #include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
@@ -149,9 +150,24 @@ struct SCanvasFullscreen {
 };
 static std::vector<SCanvasFullscreen> g_canvasFullscreen;
 void unconstrainCanvasWindows();
+bool canvasSteppedAside(const PHLMONITOR& monitor);
 static bool canvasFullscreenWindow(const PHLWINDOW& window) {
     return window && std::ranges::any_of(g_canvasFullscreen, [&window](const auto& entry) { return entry.window.lock() == window; });
 }
+// Canvas windows are real windows at real coordinates, so they can lie over a
+// screen that has no canvas. They don't belong there: not drawn, not clickable.
+bool canvasWindowBleedsOnto(const PHLWINDOW& window, const PHLMONITOR& monitor) {
+    return window && monitor && !scrollOverviews().empty() && !g_canvasRestoring && !scrollOverviewForMonitor(monitor) &&
+        g_canvasNativeLayout.contains(window->metadata().stableID()) && !canvasFullscreenWindow(window) && !windowIsPinned(window);
+}
+// A window dragged off the canvas onto a screen without one. Hyprland moves it
+// from there; the canvas still sees the button and ends the drag.
+struct SCanvasHandedDrag {
+    PHLWINDOWREF window;
+    bool         tile   = false;
+    uint32_t     button = 0;
+};
+static std::optional<SCanvasHandedDrag> g_canvasHandedDrag;
 static bool isScreensaverWindow(const PHLWINDOW& window) {
     if (!window)
         return false;
@@ -221,14 +237,154 @@ static void moveCanvasWindowToWorkspace(const PHLWINDOW& w, const PHLWORKSPACE& 
     attachCanvasLayoutTarget(w);
 }
 
-static void restoreCanvasNativeLayout() {
+static void finishCanvasHandedDrag() {
+    if (!g_canvasHandedDrag)
+        return;
+    const auto DRAG   = *std::exchange(g_canvasHandedDrag, std::nullopt);
+    const auto WINDOW = DRAG.window.lock();
+    if (const auto TARGET = g_layoutManager->dragController()->target(); TARGET && TARGET->window() == WINDOW)
+        g_layoutManager->endDragTarget();
+    if (DRAG.tile && validMapped(WINDOW) && WINDOW->layoutTarget() && WINDOW->layoutTarget()->floating())
+        (void)setCanvasFloating(WINDOW, false); // splits the tile under the pointer
+    g_pInputManager->releaseAllMouseButtons();
+    if (validMapped(WINDOW))
+        Desktop::focusState()->fullWindowFocus(WINDOW, Desktop::FOCUS_REASON_DESKTOP_STATE_CHANGE);
+}
+
+// How a workspace was split before the canvas floated its windows. Floating
+// them destroys Hyprland's own tree, and tiling them again one by one makes a
+// new one of a different shape.
+struct SCanvasTile {
+    uint64_t                 window   = 0; // stable id; 0 for a split
+    bool                     splitTop = false;
+    float                    ratio    = 1.F;
+    std::vector<SCanvasTile> children;
+};
+struct SCanvasTiling {
+    PHLWORKSPACEREF workspace;
+    SCanvasTile     root;
+};
+static std::vector<SCanvasTiling> g_canvasNativeTiling;
+
+static Layout::Tiled::CDwindleAlgorithm* canvasDwindleOf(const PHLWORKSPACE& workspace) {
+    if (!valid(workspace) || !workspace->space() || !workspace->space()->algorithm())
+        return nullptr;
+    return dc<Layout::Tiled::CDwindleAlgorithm*>(workspace->space()->algorithm()->m_tiled.get());
+}
+
+static SP<Layout::Tiled::SDwindleNodeData> canvasTilingRoot(Layout::Tiled::CDwindleAlgorithm* dwindle) {
+    const auto IT = std::ranges::find_if(dwindle->m_dwindleNodesData, [](const auto& node) { return node && !node->pParent; });
+    return IT == dwindle->m_dwindleNodesData.end() ? nullptr : *IT;
+}
+
+static uint64_t canvasTileWindow(const SP<Layout::Tiled::SDwindleNodeData>& node) {
+    const auto TARGET = node ? node->pTarget.lock() : nullptr;
+    const auto WINDOW = TARGET ? TARGET->window() : nullptr;
+    return WINDOW ? WINDOW->metadata().stableID() : 0;
+}
+
+static SCanvasTile captureCanvasTile(const SP<Layout::Tiled::SDwindleNodeData>& node) {
+    const auto FIRST = node->children[0].lock(), SECOND = node->children[1].lock();
+    if (!FIRST || !SECOND)
+        return {.window = canvasTileWindow(node)};
+    return {.splitTop = node->splitTop, .ratio = node->splitRatio, .children = {captureCanvasTile(FIRST), captureCanvasTile(SECOND)}};
+}
+
+// Call before floating the first window of a workspace.
+static void captureCanvasTiling(const PHLWORKSPACE& workspace) {
+    auto* const DWINDLE = canvasDwindleOf(workspace);
+    if (!DWINDLE || std::ranges::any_of(g_canvasNativeTiling, [&workspace](const auto& entry) { return entry.workspace.lock() == workspace; }))
+        return;
+    if (const auto ROOT = canvasTilingRoot(DWINDLE))
+        g_canvasNativeTiling.push_back({workspace, captureCanvasTile(ROOT)});
+}
+
+// Splits the workspace as it was. The windows are tiled again by now, so the
+// tree has the right windows and number of splits: only the way they hang
+// together changes. Windows that have closed are left out, and ones opened on
+// the canvas share the last tile, as if opened there.
+static void restoreCanvasTiling(const PHLWORKSPACE& workspace, const SCanvasTile& saved) {
+    using Node          = SP<Layout::Tiled::SDwindleNodeData>;
+    auto* const DWINDLE = canvasDwindleOf(workspace);
+    if (!DWINDLE)
+        return;
+
+    std::vector<Node> leaves, splits;
+    for (const auto& node : DWINDLE->m_dwindleNodesData)
+        (node->children[0] ? splits : leaves).push_back(node);
+    if (leaves.size() < 2 || splits.size() != leaves.size() - 1)
+        return;
+
+    const auto known = [&leaves](this const auto& self, const SCanvasTile& tile) -> bool {
+        if (!tile.children.empty())
+            return std::ranges::any_of(tile.children, self);
+        return tile.window && std::ranges::any_of(leaves, [&tile](const Node& leaf) { return canvasTileWindow(leaf) == tile.window; });
+    };
+    if (!known(saved))
+        return;
+
+    const auto join = [&splits](const Node& first, const Node& second, bool splitTop, float ratio) {
+        const auto SPLIT   = splits.back();
+        splits.pop_back();
+        SPLIT->children    = {first, second};
+        SPLIT->splitTop    = splitTop;
+        SPLIT->splitRatio  = std::clamp(ratio, 0.1F, 1.9F);
+        first->pParent     = SPLIT;
+        second->pParent    = SPLIT;
+        return SPLIT;
+    };
+    const auto build = [&](this const auto& self, const SCanvasTile& tile) -> Node {
+        if (tile.children.empty()) {
+            const auto IT = std::ranges::find_if(leaves, [&tile](const Node& leaf) { return tile.window && canvasTileWindow(leaf) == tile.window; });
+            if (IT == leaves.end())
+                return nullptr;
+            const auto LEAF = *IT;
+            leaves.erase(IT);
+            return LEAF;
+        }
+        const auto FIRST = self(tile.children[0]), SECOND = self(tile.children[1]);
+        if (!FIRST || !SECOND)
+            return FIRST ? FIRST : SECOND;
+        return join(FIRST, SECOND, tile.splitTop, tile.ratio);
+    };
+
+    auto root = build(saved);
+    root->pParent.reset();
+    root->box = workspace->space()->workArea();
+    root->recalcSizePosRecursive();
+    for (const auto& leaf : leaves) {
+        auto last = root;
+        while (last->children[1])
+            last = last->children[1].lock();
+        const auto BOX    = last->box;
+        const auto PARENT = last->pParent.lock();
+        const auto SPLIT  = join(last, leaf, BOX.h > BOX.w, 1.F);
+        SPLIT->box        = BOX;
+        if (PARENT) {
+            SPLIT->pParent      = PARENT;
+            PARENT->children[1] = SPLIT;
+        } else {
+            SPLIT->pParent.reset();
+            root = SPLIT;
+        }
+        SPLIT->recalcSizePosRecursive();
+    }
+    DWINDLE->recalculate();
+}
+
+// Puts windows back as they were before the canvas: all of them, or only those
+// that belong on one screen when the canvas stays open on others.
+static void restoreCanvasNativeLayout(const PHLMONITOR& only = {}) {
     if (g_canvasNativeLayout.empty()) return;
     g_canvasRestoring = true;
     // Tiling places windows in the order they return to it, so bring them back
     // left to right, then top to bottom, as they were.
     std::vector<typename std::decay_t<decltype(g_canvasNativeLayout)>::value_type*> order;
-    for (auto& entry : g_canvasNativeLayout)
-        order.push_back(&entry);
+    for (auto& entry : g_canvasNativeLayout) {
+        const auto WORKSPACE = entry.second.workspace.lock();
+        if (!only || (WORKSPACE && WORKSPACE->m_monitor == only))
+            order.push_back(&entry);
+    }
     std::ranges::sort(order, [](const auto* a, const auto* b) {
         return a->second.box.x != b->second.box.x ? a->second.box.x < b->second.box.x : a->second.box.y < b->second.box.y;
     });
@@ -255,13 +411,20 @@ static void restoreCanvasNativeLayout() {
         }
         Fullscreen::controller()->setFullscreenMode(w, saved.fullscreen.internal, saved.fullscreen.client);
     }
-    // Tiled windows can come back with neighbours swapped. Trade places until
-    // each is where it was.
+    std::erase_if(g_canvasNativeTiling, [&only](const auto& entry) {
+        const auto WORKSPACE = entry.workspace.lock();
+        if (only && WORKSPACE && WORKSPACE->m_monitor != only)
+            return false;
+        restoreCanvasTiling(WORKSPACE, entry.root);
+        return true;
+    });
+    // Other layouts can bring tiled windows back with neighbours swapped.
+    // Trade places until each is where it was.
     const auto samePlace = [](const CBox& a, const CBox& b) { return std::abs(a.x - b.x) < 4 && std::abs(a.y - b.y) < 4; };
     for (auto* entry : order) {
         const auto& saved = entry->second;
         const auto  w     = saved.window.lock();
-        if (saved.floating || !validMapped(w) || !w->layoutTarget() || samePlace(w->layoutTarget()->position(), saved.box))
+        if (saved.floating || !validMapped(w) || !w->layoutTarget() || canvasDwindleOf(w->m_workspace) || samePlace(w->layoutTarget()->position(), saved.box))
             continue;
         for (auto* other : order) {
             const auto o = other->second.window.lock();
@@ -272,8 +435,19 @@ static void restoreCanvasNativeLayout() {
             break;
         }
     }
-    g_canvasNativeLayout.clear();
-    g_canvasManagedTargets.clear();
+    if (only) {
+        std::vector<uint64_t> restored;
+        for (const auto* entry : order) {
+            restored.push_back(entry->first);
+            if (const auto w = entry->second.window.lock(); w && w->layoutTarget())
+                g_canvasManagedTargets.erase(w->layoutTarget().get());
+        }
+        for (const auto ID : restored)
+            g_canvasNativeLayout.erase(ID);
+    } else {
+        g_canvasNativeLayout.clear();
+        g_canvasManagedTargets.clear();
+    }
     g_canvasRestoring = false;
 }
 
@@ -1543,6 +1717,8 @@ CScrollOverview::~CScrollOverview() {
     if (isCanvasDesktop() && MONITOR) g_canvasCameraBookmarks[MONITOR->m_name] = viewOffset->goal();
     endNavigatorSessionIfIdle();
     if (scrollOverviews().empty()) {
+        if (!g_overviewMonitorTeardown)
+            finishCanvasHandedDrag(); // nobody is left to see the button come up
         // Re-tiling while an output is being torn down trips the layout's
         // invariants. The windows stay floating; reopening the canvas or
         // closing it normally later restores them as usual.
@@ -1552,8 +1728,20 @@ CScrollOverview::~CScrollOverview() {
         restoreActiveWorkspaceVisibility();
         Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_SPECIAL_ACTION);
         g_canvasCursorShape.clear();
-    } else
+    } else {
+        // Only this screen's canvas closed: its windows go back to their places
+        // now, not when the last canvas closes.
+        if (isCanvasDesktop() && MONITOR && !g_overviewMonitorTeardown && !ScrollOverview::Config::getCanvasLinkedScreens() && !canvasSteppedAside(MONITOR)) {
+            restoreCanvasNativeLayout(MONITOR);
+            for (const auto& overview : scrollOverviews()) {
+                if (auto* canvas = canvasOf(overview); canvas && !canvas->isClosing()) {
+                    canvas->rebuildPending = true;
+                    canvas->damage();
+                }
+            }
+        }
         setCanvasCursor(""); // the canvases still open set theirs again as they need it
+    }
     if (const auto MONITOR = pMonitor.lock())
         MONITOR->m_blurFBDirty = true;
     SpatialOverview::BarrelShader::disable();
@@ -1655,6 +1843,13 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
         if (closing || (g_pointerGrabOverview && g_pointerGrabOverview != this) || (!g_pointerGrabOverview && INPUTOVERVIEW.get() != this))
             return;
 
+        if (!g_pointerGrabOverview && takeOverNativeDrag()) {
+            info.cancelled = true;
+            return;
+        }
+        if (dragActiveWindow && handOffWindowDrag())
+            return;
+
         markCanvasCameraActive(pMonitor.lock());
 
         const bool     LEFT_HANDED           = ScrollOverview::Config::getLeftHanded();
@@ -1743,10 +1938,10 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
                 if (isCanvasDesktop() && spacePanHeld)
                     beginScrollingPanAtPoint(dragStartMouseLocal);
                 else if (!INVERT_DRAG_MODE) {
-                    // In the navigator, empty canvas is something you grab
-                    // and throw around, like a map.
+                    // Zoomed out, empty canvas is something you grab and
+                    // throw around, like a map.
                     const auto WINDOW = windowAtOverviewPoint(dragStartMouseLocal);
-                    if (!WINDOW && navigatorOwnsPointer())
+                    if (!WINDOW && isCanvasDesktop() && isCanvasNavigationActive())
                         beginScrollingPanAtPoint(dragStartMouseLocal);
                     else
                         beginWindowDrag(WINDOW);
@@ -1819,6 +2014,12 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
     auto onMouseButton = [this](IPointer::SButtonEvent event, Event::SCallbackInfo& info) {
         if (info.cancelled || sessionLocked())
             return;
+
+        if (g_canvasHandedDrag && event.state == WL_POINTER_BUTTON_STATE_RELEASED && event.button == g_canvasHandedDrag->button) {
+            info.cancelled = true;
+            finishCanvasHandedDrag();
+            return;
+        }
 
         const bool FORWARDEDTOPLAYERRELEASE =
             event.state == WL_POINTER_BUTTON_STATE_RELEASED && g_topLayerPointerButtons.contains(event.button);
@@ -2284,7 +2485,7 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
         if (isCanvasDesktop()) {
             info.cancelled = true;
             const auto MODS      = g_pInputManager->getModsFromAllKBs();
-            const bool NAVIGATOR = navigatorOwnsPointer();
+            const bool NAVIGATOR = navigatorOwnsPointer() || canvasTakesScroll();
             const bool WHEEL     = e.source == WL_POINTER_AXIS_SOURCE_WHEEL || e.source == WL_POINTER_AXIS_SOURCE_WHEEL_TILT;
             const bool ZOOM      = (MODS & Input::HL_MODIFIER_CTRL) || (NAVIGATOR && WHEEL);
             if (ZOOM && (!isPersistentCanvas() || canvasNavigationActive) && e.axis == WL_POINTER_AXIS_VERTICAL_SCROLL && e.delta != 0.0) {
@@ -4296,11 +4497,39 @@ static void canvasFollowMouseOntoFullscreen() {
     }
 }
 
+// The same for a screen that has no canvas while another one does. Only when
+// the pointer comes onto a window, so focus moved by keyboard stays put.
+static void canvasFollowMouseBesideCanvas() {
+    static PHLWINDOWREF lastHovered;
+    if (scrollOverviews().empty() || g_userFollowMouse != 1)
+        return;
+    const auto POS     = g_pInputManager->getMouseCoordsInternal();
+    const auto MONITOR = State::monitorState()->query().vec(POS).run();
+    if (!MONITOR || scrollOverviewForMonitor(MONITOR) || canvasSteppedAside(MONITOR) || g_layoutManager->dragController()->target()) {
+        lastHovered.reset();
+        return;
+    }
+    // Not a window under a panel or menu, nor while one holds the keyboard.
+    Vector2D   local;
+    PHLLS      layer;
+    const auto& HIT    = Desktop::viewState()->hitTest();
+    const bool COVERED = !g_pInputManager->m_exclusiveKeyboardLSes.empty() || g_pSeatManager->m_seatGrab || HIT.layerPopupSurfaceAt(POS, MONITOR, &local, &layer) ||
+        HIT.layerSurfaceAt(POS, &MONITOR->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY], &local, &layer) ||
+        HIT.layerSurfaceAt(POS, &MONITOR->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_TOP], &local, &layer);
+    const auto WINDOW = COVERED ? nullptr : HIT.windowAt(POS, Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS | Desktop::View::ALLOW_FLOATING);
+    if (!validMapped(WINDOW) || lastHovered.lock() == WINDOW)
+        return;
+    lastHovered = WINDOW;
+    if (Desktop::focusState()->window() != WINDOW)
+        Desktop::focusState()->fullWindowFocus(WINDOW, Desktop::FOCUS_REASON_FFM);
+}
+
 // Pointer moves, from main.cpp's listener; true: the move is undone.
 bool canvasPointerMoved() {
     if (canvasKeepPointerOnFullscreen())
         return true;
     canvasFollowMouseOntoFullscreen();
+    canvasFollowMouseBesideCanvas();
     return false;
 }
 
@@ -4808,8 +5037,10 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
     // canvas that is still being built is not on the list yet, so the check in
     // shouldShowOverviewWindow cannot do this alone.
     if (window->m_monitor != pMonitor && !scrollOverviewForMonitor(window->m_monitor.lock())) return false;
-    if (!g_canvasNativeLayout.contains(window->metadata().stableID()))
+    if (!g_canvasNativeLayout.contains(window->metadata().stableID())) {
+        captureCanvasTiling(window->m_workspace);
         g_canvasNativeLayout.emplace(window->metadata().stableID(), saveCanvasWindow(window));
+    }
 
     if (ScrollOverview::Config::getCanvasAutoFloat() && !SpatialOverview::Experiments::on(ECanvasExperiment::Areas) && !TARGET->floating()) {
         const auto RESULT = setCanvasFloating(window, true);
@@ -5783,6 +6014,96 @@ bool CScrollOverview::beginClientWindowGesture(PHLWINDOW window, std::optional<L
     }
     clientGestureButton = BUTTON;
     requestInputFrame();
+    return true;
+}
+
+// Hyprland is dragging a window and the pointer came onto this canvas: the
+// window joins the canvas and the drag goes on as a canvas drag.
+bool CScrollOverview::takeOverNativeDrag() {
+    const auto& DRAG    = g_layoutManager->dragController();
+    const auto  MONITOR = pMonitor.lock();
+    auto        target  = DRAG->target();
+    const auto  WINDOW  = target ? target->window() : nullptr;
+    if (!isCanvasDesktop() || closing || !MONITOR || !MONITOR->m_activeWorkspace || DRAG->mode() != MBIND_MOVE || dragActiveWindow || resizeActiveWindow || !validMapped(WINDOW) ||
+        windowIsPinned(WINDOW) || isScreensaverWindow(WINDOW) || WINDOW->grouping().group() || g_canvasNativeLayout.contains(WINDOW->metadata().stableID()))
+        return false;
+
+    const bool     HANDED = g_canvasHandedDrag && g_canvasHandedDrag->window.lock() == WINDOW;
+    const bool     TILE   = HANDED ? g_canvasHandedDrag->tile : DRAG->draggingTiled();
+    const uint32_t BUTTON = HANDED ? g_canvasHandedDrag->button : (ScrollOverview::Config::getLeftHanded() ? BTN_RIGHT : BTN_LEFT);
+    const auto     BOX    = target->position();
+    const auto     MOUSE  = g_pInputManager->getMouseCoordsInternal();
+    const Vector2D RATIO{std::clamp((MOUSE.x - BOX.x) / std::max(BOX.w, 1.0), 0.0, 1.0), std::clamp((MOUSE.y - BOX.y) / std::max(BOX.h, 1.0), 0.0, 1.0)};
+
+    g_canvasHandedDrag.reset();
+    g_layoutManager->endDragTarget();
+    g_pInputManager->releaseAllMouseButtons();
+    if (!validMapped(WINDOW))
+        return false;
+
+    // Its place without the canvas is on this screen from now on.
+    moveCanvasWindowToWorkspace(WINDOW, MONITOR->m_activeWorkspace);
+    (void)setCanvasFloating(WINDOW, !TILE);
+    g_canvasSpatialLayout.erase(WINDOW->metadata().stableID());
+    if (!manageCanvasWindow(WINDOW, false))
+        return true;
+    target = WINDOW->layoutTarget();
+
+    lastMousePosLocal = getOverviewMousePosLocal(MONITOR);
+    const auto SIZE   = BOX.size();
+    target->rememberFloatingSize(SIZE);
+    target->setPositionGlobal(CBox{overviewPointToGlobal(0, lastMousePosLocal) - SIZE * RATIO, SIZE});
+    target->warpPositionSize();
+
+    g_pSeatManager->setPointerFocus(nullptr, {});
+    g_pointerGrabOverview = this;
+    dragStartMouseLocal   = lastMousePosLocal;
+    redrawAll();
+    beginWindowDrag(WINDOW);
+    if (dragActiveWindow)
+        clientGestureButton = BUTTON;
+    else
+        g_pointerGrabOverview = nullptr;
+    requestInputFrame();
+    return true;
+}
+
+// The other way: a canvas window was dragged onto a screen without a canvas.
+// It leaves the canvas and Hyprland goes on with the drag.
+bool CScrollOverview::handOffWindowDrag() {
+    const auto WINDOW  = dragActiveWindow.lock();
+    const auto MOUSE   = g_pInputManager->getMouseCoordsInternal();
+    const auto MONITOR = State::monitorState()->query().vec(MOUSE).run();
+    if (!isCanvasDesktop() || !validMapped(WINDOW) || !MONITOR || !MONITOR->m_activeWorkspace || scrollOverviewForMonitor(MONITOR) || canvasSteppedAside(MONITOR) ||
+        !MONITOR->logicalBox().containsPoint(MOUSE))
+        return false;
+
+    const auto     ID     = WINDOW->metadata().stableID();
+    const auto     SAVED  = g_canvasNativeLayout.find(ID);
+    const bool     TILE   = SAVED == g_canvasNativeLayout.end() || !SAVED->second.floating;
+    const auto     RATIO  = dragGrabRatio;
+    const uint32_t BUTTON = clientGestureButton ? clientGestureButton : (ScrollOverview::Config::getLeftHanded() ? BTN_RIGHT : BTN_LEFT);
+
+    clearDragPending();
+    clientGestureButton   = 0;
+    g_pointerGrabOverview = nullptr;
+    if (WINDOW->layoutTarget())
+        g_canvasManagedTargets.erase(WINDOW->layoutTarget().get());
+    g_canvasNativeLayout.erase(ID);
+    g_canvasSpatialLayout.erase(ID);
+
+    moveCanvasWindowToWorkspace(WINDOW, MONITOR->m_activeWorkspace);
+    if (const auto TARGET = WINDOW->layoutTarget()) {
+        const Vector2D SIZE{std::min(TARGET->position().w, MONITOR->m_size.x * 0.8), std::min(TARGET->position().h, MONITOR->m_size.y * 0.8)};
+        TARGET->rememberFloatingSize(SIZE);
+        TARGET->setPositionGlobal(CBox{MOUSE - SIZE * RATIO, SIZE});
+        TARGET->warpPositionSize();
+        g_canvasHandedDrag = SCanvasHandedDrag{.window = WINDOW, .tile = TILE, .button = BUTTON};
+        g_layoutManager->beginDragTarget(TARGET, MBIND_MOVE);
+    }
+    noteCanvasLayoutChanged();
+    rebuildPending = true;
+    damage();
     return true;
 }
 
@@ -9981,6 +10302,19 @@ Vector2D CScrollOverview::canvasCameraOffsetFor(const PHLWINDOW& window, float z
             target.y = BOX.y + MONITOR->m_size.y * 0.5;
     }
     return target - MONITOR->m_position - MONITOR->m_size * 0.5F;
+}
+
+// With navigator.pointer off, what is under the pointer decides: scrolling over
+// a window is for its app, over empty canvas it zooms or pans. One continuous
+// scroll keeps its meaning, even if a window slides under the pointer.
+bool CScrollOverview::canvasTakesScroll() {
+    if (!isCanvasDesktop() || !isCanvasNavigationActive())
+        return false;
+    const auto NOW = Time::steadyNow();
+    if (NOW - lastCanvasScroll > std::chrono::milliseconds(250))
+        canvasOwnsScroll = !windowAtOverviewPoint(getOverviewMousePosLocal(pMonitor.lock()));
+    lastCanvasScroll = NOW;
+    return canvasOwnsScroll;
 }
 
 void CScrollOverview::followNavigatorSelection() {

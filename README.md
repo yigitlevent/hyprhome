@@ -221,7 +221,7 @@ Everything can also be set in `~/.config/hypr/spatialoverview.lua` (then
 | `navigator.enabled` | Type-to-search palette in the zoomed-out canvas |
 | `navigator.labels` | Window titles on the map |
 | `navigator.dim_unmatched` | How far windows that do not match the search recede |
-| `navigator.pointer` | Click lands, drag moves or pans, wheel zooms; off keeps direct app input while zoomed out |
+| `navigator.pointer` | Click lands, drag moves or pans, wheel zooms; off sends clicks and scrolling over a window to its app, and over empty space drags the canvas or zooms |
 | `navigator.accent` | HUD accent for the selected row, caret, key names and outlines: `#rrggbb`, a preset name (`orange`, `amber`, `yellow`, `lime`, `green`, `mint`, `teal`, `cyan`, `sky`, `blue`, `indigo`, `violet`, `purple`, `magenta`, `pink`, `red`, `white`), or `auto` to follow the active border |
 | `navigator.mono_font` | The HUD's typeface (monospace, set in uppercase) |
 | `wallpaper` / `blur` / `blur_strength` | Sharp-at-rest canvas backdrop and navigation-mode blur blend |
