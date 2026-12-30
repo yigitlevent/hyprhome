@@ -41,9 +41,15 @@ with Desk("x11") as d:
             menu = d.box_of("DP-1", MAGENTA)
             zoom = d.camera("DP-1")["zoom"]
             check(f"[{where}] its menu opens", menu)
-            known_bug(f"[{where}] beside the pointer",
-                      menu and all(abs(menu[i] - box[i] - o * zoom) < 14 for i, o in ((0, 40), (1, 60))), (box, menu, zoom))
-            d.input("down", "sleep", 60, "up", "sleep", 200)
+            check(f"[{where}] beside the pointer",
+                  menu and all(abs(menu[i] - box[i] - o * zoom) < 14 for i, o in ((0, 40), (1, 60))), (box, menu, zoom))
+            if menu:
+                d.cursor((m["x"] + menu[0] + 100, m["y"] + menu[1] + 50))
+                d.input("rel", 1, 1, "sleep", 100, "down", "sleep", 60, "up", "sleep", 200)
+                at = re.findall(r"menu press at (-?\d+),(-?\d+)", lines())[-1:]
+                check(f"[{where}] and a click lands on the right spot in it", at and abs(int(at[0][0]) - 101) < 6 and abs(int(at[0][1]) - 51) < 6, at)
+            d.cursor((m["x"] + box[0] + 20, m["y"] + box[1] + 20))
+            d.input("rel", 1, 1, "sleep", 60, "down", "sleep", 60, "up", "sleep", 200)
         d.canvas("off all")
     check("it is tiled after closing", not any(c["floating"] for c in d.query("clients") if c["title"] == "x11-test"))
     check("still running", d.alive())

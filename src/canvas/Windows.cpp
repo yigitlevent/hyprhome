@@ -120,7 +120,7 @@ bool shouldShowOverviewWindow(const PHLWINDOW& window) {
         return false;
 
     // X11 menus and tooltips belong to the screen, not the canvas.
-    if (WINDOW->backend().isX11() && WINDOW->backend().traits().overrideRedirect)
+    if (isX11Menu(WINDOW))
         return false;
 
     // Fullscreen on a screen of its own: Hyprland shows it there, natively.
@@ -147,7 +147,7 @@ bool canvasHoldsWindow(const PHLWINDOW& window) {
 bool canvasScreenFixedWindow(const PHLWINDOW& window) {
     if (!validMapped(window) || window->isHidden())
         return false;
-    if (window->backend().isX11() && window->backend().traits().overrideRedirect)
+    if (isX11Menu(window))
         return true;
     return windowIsPinned(window) && window->isFloating() && !(window->m_workspace && workspaceIsSpecial(window->m_workspace));
 }

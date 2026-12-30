@@ -20,9 +20,13 @@ SP<CXWaylandSurface> canvasX11SurfaceForXID(uint32_t xid) {
     return nullptr;
 }
 
+// Menus, tooltips and the like, which X11 apps place on the screen themselves.
+bool isX11Menu(const PHLWINDOW& window) {
+    return window && window->backend().isX11() && window->backend().traits().overrideRedirect;
+}
+
 static bool canvasManagesX11(const PHLWINDOW& window) {
-    return window && window->backend().isX11() && !window->backend().traits().overrideRedirect && x11SurfaceOf(window) && shouldShowOverviewWindow(window) &&
-        !windowIsPinned(window);
+    return window && window->backend().isX11() && !isX11Menu(window) && x11SurfaceOf(window) && shouldShowOverviewWindow(window) && !windowIsPinned(window);
 }
 
 SX11Sync* x11Sync(const PHLWINDOW& window, bool create) {
@@ -154,6 +158,91 @@ void canvasResyncX11Windows() {
     }
 }
 
+// ---- menus and tooltips
+
+// An app places its menus itself, relative to where it thinks its window is.
+// That is wrong while the canvas is zoomed out, or the window is not where the
+// app was last told, so the menu is shown next to the window as it is drawn.
+struct SX11Menu {
+    PHLWINDOWREF        window;
+    Vector2D            shift;
+    CHyprSignalListener moved;
+};
+static std::vector<SX11Menu> g_x11Menus;
+
+static std::optional<Vector2D> canvasX11MenuShift(const PHLWINDOW& menu) {
+    const int PID = menu->backend().pid();
+    // A submenu goes along with the menu it belongs to.
+    for (const auto& other : g_x11Menus) {
+        if (const auto WINDOW = other.window.lock(); validMapped(WINDOW) && WINDOW != menu && WINDOW->backend().pid() == PID)
+            return other.shift;
+    }
+
+    const auto AT      = g_pXWaylandManager->xwaylandToWaylandCoords(x11SurfaceOf(menu)->m_geometry.pos());
+    const auto FOCUSED = Desktop::focusState()->window();
+    PHLWINDOW  app;
+    CBox       known; // where the app thinks its window is
+    double     nearest = 0;
+    for (const auto& window : Desktop::windowState()->windows()) {
+        if (!validMapped(window) || window->backend().pid() != PID || !canvasManagesX11(window))
+            continue;
+        const auto* SYNC = x11Sync(window, false);
+        const auto  BOX  = window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+        const CBox  HERE{SYNC && SYNC->valid ? g_pXWaylandManager->xwaylandToWaylandCoords(SYNC->sent) : BOX.pos(), BOX.size()};
+        const auto  DISTANCE = HERE.closestPoint(AT).distance(AT) + (window == FOCUSED ? 0 : 1);
+        if (!app || DISTANCE < nearest) {
+            app     = window;
+            known   = HERE;
+            nearest = DISTANCE;
+        }
+    }
+    if (!app)
+        return std::nullopt;
+
+    // The canvas it is used on, else the one it belongs to.
+    const auto* SYNC   = x11Sync(app, false);
+    const auto  OWNER  = SYNC ? SYNC->owner.lock() : nullptr;
+    auto*       canvas = canvasOf(scrollOverviewForMonitor(OWNER ? OWNER : app->m_monitor.lock()));
+    const auto  DRAWN  = canvas ? canvas->canvasDrawnGlobalBox(app) : CBox{};
+    if (DRAWN.empty() || known.w < 1)
+        return std::nullopt;
+
+    const auto SCREEN = canvas->canvasMonitor()->logicalBox();
+    const auto SIZE   = menu->geometricBox(Desktop::View::IGeometric::GEOMETRIC_GOAL).size();
+    auto       target = DRAWN.pos() + (AT - known.pos()) * (DRAWN.w / known.w);
+    target.x          = std::clamp(target.x, SCREEN.x, std::max(SCREEN.x, SCREEN.x + SCREEN.w - SIZE.x));
+    target.y          = std::clamp(target.y, SCREEN.y, std::max(SCREEN.y, SCREEN.y + SCREEN.h - SIZE.y));
+    return target - AT;
+}
+
+static void showX11Menu(const SX11Menu& entry) {
+    const auto MENU = entry.window.lock();
+    const auto SURF = x11SurfaceOf(MENU);
+    if (!validMapped(MENU) || !SURF)
+        return;
+    MENU->positionAnimation()->setValueAndWarp(g_pXWaylandManager->xwaylandToWaylandCoords(SURF->m_geometry.pos()) + entry.shift);
+    if (const auto MONITOR = MENU->m_monitor.lock())
+        g_pHyprRenderer->damageMonitor(MONITOR);
+}
+
+void canvasPlaceX11Menu(const PHLWINDOW& window) {
+    std::erase_if(g_x11Menus, [](const auto& entry) { return !validMapped(entry.window.lock()); });
+    const auto SURF = x11SurfaceOf(window);
+    if (scrollOverviews().empty() || !SURF || !isX11Menu(window))
+        return;
+    const auto SHIFT = canvasX11MenuShift(window);
+    if (!SHIFT || SHIFT->distanceSq({}) < 1)
+        return;
+    auto& entry = g_x11Menus.emplace_back(SX11Menu{.window = window, .shift = *SHIFT});
+    // Hyprland puts it back whenever the app moves it.
+    entry.moved = SURF->m_events.setGeometry.listen([window = PHLWINDOWREF{window}] {
+        const auto IT = std::ranges::find_if(g_x11Menus, [&window](const auto& e) { return e.window == window; });
+        if (IT != g_x11Menus.end())
+            showX11Menu(*IT);
+    });
+    showX11Menu(entry);
+}
+
 // With the canvas gone, X11 windows report their real positions again.
 void canvasReleaseX11Windows() {
     std::vector<PHLWINDOW> windows;
@@ -162,6 +251,7 @@ void canvasReleaseX11Windows() {
             windows.push_back(WINDOW);
     }
     g_x11Sync.clear();
+    g_x11Menus.clear();
     for (const auto& window : windows)
         window->sendWindowSize(true);
 }

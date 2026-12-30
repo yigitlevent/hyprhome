@@ -25,6 +25,8 @@ int main(int argc, char** argv) {
     for (;;) {
         XEvent e;
         XNextEvent(d, &e);
+        if (e.type == ButtonPress && menu && e.xbutton.window == menu)
+            printf("menu press at %d,%d\n", e.xbutton.x, e.xbutton.y);
         if (e.type != ButtonPress || e.xbutton.window != w)
             continue;
         printf("press %u at %d,%d root %d,%d\n", e.xbutton.button, e.xbutton.x, e.xbutton.y, e.xbutton.x_root, e.xbutton.y_root);
@@ -36,8 +38,8 @@ int main(int argc, char** argv) {
             int    rx, ry;
             Window child;
             XTranslateCoordinates(d, w, root, 40, 60, &rx, &ry, &child);
-            XSetWindowAttributes a = {.background_pixel = 0xff00ff, .override_redirect = True};
-            menu = XCreateWindow(d, root, rx, ry, 200, 140, 0, CopyFromParent, InputOutput, CopyFromParent, CWOverrideRedirect | CWBackPixel, &a);
+            XSetWindowAttributes a = {.background_pixel = 0xff00ff, .override_redirect = True, .event_mask = ButtonPressMask};
+            menu = XCreateWindow(d, root, rx, ry, 200, 140, 0, CopyFromParent, InputOutput, CopyFromParent, CWOverrideRedirect | CWBackPixel | CWEventMask, &a);
             XMapRaised(d, menu);
             printf("menu at root %d,%d\n", rx, ry);
         }

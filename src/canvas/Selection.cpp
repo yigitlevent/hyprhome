@@ -197,6 +197,11 @@ void CScrollOverview::syncSelectionToViewport() {
     // On the canvas desktop at 100% the selection follows focus; rebuilding
     // (a window changed workspace, a monitor changed) never moves focus.
 
+    // An X11 menu keeps the focus while it is open. Giving it back to the app's
+    // window would raise that over the menu, which then never sees a click.
+    if (const auto FOCUSED = Desktop::focusState()->window(); validMapped(FOCUSED) && isX11Menu(FOCUSED))
+        return;
+
     if (images.empty() || viewportCurrentWorkspace >= images.size()) {
         closeOnWindow.reset();
         return;

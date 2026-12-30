@@ -179,7 +179,9 @@ SX11Sync*            x11Sync(const PHLWINDOW& window, bool create);
 CBox                 canvasX11Configure(void* surface, const CBox& box);
 CBox                 canvasX11Request(void* windowPtr, CBox box);
 void                 canvasResyncX11Windows();
+bool                 isX11Menu(const PHLWINDOW& window);
 void                 canvasReleaseX11Windows();
+void                 canvasPlaceX11Menu(const PHLWINDOW& window);
 
 // canvas/Fill.cpp
 std::string canvasStateJson();

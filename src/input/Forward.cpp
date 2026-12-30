@@ -134,7 +134,7 @@ void CScrollOverview::forwardCanvasPointerMotion(uint32_t timeMs) {
     g_pSeatManager->sendPointerFrame();
 
     if (ScrollOverview::Config::getCanvasHoverFocus() && !(SpatialOverview::Navigator::isOpen()) && !hoverFocusSettling && canvasForwardedPointerButtons.empty() &&
-        WINDOW != PREVIOUSWINDOW) {
+        WINDOW != PREVIOUSWINDOW && !isX11Menu(WINDOW)) {
         selectOverviewWindow(WINDOW, true);
     }
 }
@@ -152,8 +152,12 @@ bool CScrollOverview::forwardCanvasPointerButton(const IPointer::SButtonEvent& e
 
     if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
         canvasForwardedPointerButtons.emplace(event.button);
-        selectOverviewWindow(WINDOW, true);
-        ensureCanvasKeyboardFocus(WINDOW);
+        // Focusing raises the app's window over its menu, which then never sees
+        // the click.
+        if (!isX11Menu(WINDOW)) {
+            selectOverviewWindow(WINDOW, true);
+            ensureCanvasKeyboardFocus(WINDOW);
+        }
     } else
         canvasForwardedPointerButtons.erase(event.button);
 
