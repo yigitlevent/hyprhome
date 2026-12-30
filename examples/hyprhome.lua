@@ -72,16 +72,16 @@ hl.config({
         minimap_width = 240,
         minimap_height = 150,
         minimap_margin = 24,
-        minimap_opacity = 0.72,
+        minimap_opacity = 0.2,
         arrange_context_grouping = true,
         arrange_size_similarity = 0.12,
         arrange_resize_limit = 0.15,
         grid_enabled = true,
-        grid_size = 80,
+        grid_size = 30, -- moved and resized windows snap to it
         grid_width = 1,
-        grid_opacity = 0.16,
+        grid_opacity = 0.05,
         grid_style = 1, -- 0 lines, 1 dots
-        grid_dot_size = 3.2,
+        grid_dot_size = 2,
         background_dim = 0.35,
         viewport_enabled = false,
         viewport_width = 3,
@@ -90,7 +90,7 @@ hl.config({
         viewport_outside_opacity = 0.26,
         float_on_drag = true,
         allow_window_overflow = true,
-        snap_enabled = true, -- moved and resized windows snap to the grid
+        snap_enabled = true, -- to the grid
         remember_layout = true, -- windows keep their spots across restarts
       },
 
@@ -126,7 +126,7 @@ hl.config({
         search_border = 1.5,
         search_border_opacity = 0.85,
         search_border_color = "accent",
-        search_glow = 0.3,
+        search_glow = 0.1,
       },
 
       -- The wallpaper as a far layer: it follows the camera at a fraction of

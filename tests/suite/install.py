@@ -45,7 +45,7 @@ with Desk("install", "-- mine", plugin=False) as d:
     check("your own lines are still there", "-- mine" in read(lua) and read(lua).count(BLOCK) == 1, read(lua))
     check("the login restore is on, and runs", "  enabled = true,\n  -- Seconds" in read(settings) and
           wait(lambda: subprocess.run(["pgrep", "-fx", f"{data}/hyprhome/hyprhome-restore start"], capture_output=True).stdout, 5))
-    write(settings, read(settings).replace("grid_size = 80", "grid_size = 50"))
+    write(settings, read(settings).replace("grid_size = 30", "grid_size = 50"))
     check("saving the settings applies them", wait(lambda: "int: 50" in d.ctl("getoption", "plugin:hyprhome:canvas:grid_size"), 5))
     d.open("a", 2)
     d.open("b", 2)

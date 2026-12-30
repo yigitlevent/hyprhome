@@ -3,7 +3,7 @@
 //   vpointer WIDTH HEIGHT CMD...
 //     abs X Y      move to X,Y in a WIDTHxHEIGHT output layout
 //     rel DX DY    move by DX,DY
-//     down / up    press / release the left button   (rdown / rup: right)
+//     down / up    press / release the left button   (rdown / rup: right, mdown / mup: middle)
 //     wheel N      N notches down (negative: up)
 //     mods MASK    hold these modifiers (4 Ctrl, 8 Alt, 64 Super); 0 lets go
 //     key NAME     press and release a key, by its X keysym name (Return, Escape)
@@ -88,7 +88,7 @@ static int press(xkb_keysym_t wanted) {
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        fprintf(stderr, "usage: vpointer WIDTH HEIGHT [abs X Y|rel DX DY|down|up|rdown|rup|wheel N|mods MASK|key NAME|type TEXT|sleep MS]...\n");
+        fprintf(stderr, "usage: vpointer WIDTH HEIGHT [abs X Y|rel DX DY|down|up|rdown|rup|mdown|mup|wheel N|mods MASK|key NAME|type TEXT|sleep MS]...\n");
         return 2;
     }
     display = wl_display_connect(NULL);
@@ -118,8 +118,8 @@ int main(int argc, char** argv) {
         } else if (!strcmp(cmd, "rel") && i + 2 < argc) {
             zwlr_virtual_pointer_v1_motion(pointer, now_ms(), wl_fixed_from_double(atof(argv[i + 1])), wl_fixed_from_double(atof(argv[i + 2])));
             i += 2;
-        } else if (!strcmp(cmd, "down") || !strcmp(cmd, "up") || !strcmp(cmd, "rdown") || !strcmp(cmd, "rup")) {
-            const uint32_t BUTTON = cmd[0] == 'r' ? BTN_RIGHT : BTN_LEFT;
+        } else if (!strcmp(cmd, "down") || !strcmp(cmd, "up") || !strcmp(cmd, "rdown") || !strcmp(cmd, "rup") || !strcmp(cmd, "mdown") || !strcmp(cmd, "mup")) {
+            const uint32_t BUTTON = cmd[0] == 'r' ? BTN_RIGHT : cmd[0] == 'm' ? BTN_MIDDLE : BTN_LEFT;
             const uint32_t STATE  = strstr(cmd, "down") ? WL_POINTER_BUTTON_STATE_PRESSED : WL_POINTER_BUTTON_STATE_RELEASED;
             zwlr_virtual_pointer_v1_button(pointer, now_ms(), BUTTON, STATE);
         } else if (!strcmp(cmd, "wheel") && i + 1 < argc) {

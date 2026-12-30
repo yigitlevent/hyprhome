@@ -21,8 +21,7 @@ means for the things you normally do. The names in *italics* are the tests in
 - **Over a window** clicks, dragging and scrolling go to its app, at any zoom.
   *input, x11*
 - **Over empty space** dragging moves the canvas and the wheel zooms. *input*
-- **Anywhere:** `CTRL` + wheel zooms, and dragging with the middle button moves the
-  canvas. *input*
+- **Anywhere:** `CTRL` + wheel zooms. *input*
 - `SUPER` + drag moves a window, `SUPER` + right-drag resizes it. Both snap to the grid
   when you let go (`canvas.snap_enabled`). *input*
 - A click on the minimap goes there. *keys*

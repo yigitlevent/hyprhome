@@ -126,9 +126,10 @@ void CCanvas::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbac
     lastMousePosLocal          = getOverviewMousePosLocal(pMonitor.lock());
     const bool     LEFT_HANDED = Hyprhome::Config::getLeftHanded();
     const uint32_t MAIN        = LEFT_HANDED ? BTN_RIGHT : BTN_LEFT;
-    const uint32_t SECONDARY   = BTN_MIDDLE;
-    const auto     MODS        = g_pInputManager->getModsFromAllKBs();
-    const bool     WINDOWGESTURE{MODS & (Input::HL_MODIFIER_META | Input::HL_MODIFIER_ALT)};
+    // The middle button is for the app too, unless it is set to move windows.
+    const bool MOVESWINDOWS = event.button == BTN_MIDDLE && Hyprhome::Config::getDragMode() == 1;
+    const auto MODS         = g_pInputManager->getModsFromAllKBs();
+    const bool WINDOWGESTURE{MODS & (Input::HL_MODIFIER_META | Input::HL_MODIFIER_ALT)};
 
     const auto MONITOR       = pMonitor.lock();
     const auto RAWLOCAL      = MONITOR ? (g_pInputManager->getMouseCoordsInternal() - MONITOR->m_position) * MONITOR->m_scale : lastMousePosLocal;
@@ -207,8 +208,7 @@ void CCanvas::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbac
         return;
     }
 
-    if (event.button != SECONDARY && !WINDOWGESTURE && !navigatorOwnsPointer() &&
-        (event.state == WL_POINTER_BUTTON_STATE_PRESSED || canvasForwardedPointerButtons.contains(event.button))) {
+    if (!MOVESWINDOWS && !WINDOWGESTURE && !navigatorOwnsPointer() && (event.state == WL_POINTER_BUTTON_STATE_PRESSED || canvasForwardedPointerButtons.contains(event.button))) {
         info.cancelled = forwardCanvasPointerButton(event);
         if (info.cancelled)
             return;
@@ -282,17 +282,6 @@ void CCanvas::onCanvasButton(const IPointer::SButtonEvent& event) {
             endScrollingPan();
 
         finishWindowDragOrClick(event.button, !WASPANNING);
-        return;
-    }
-
-    if (event.button == SECONDARY_DRAG_BUTTON && !INVERT_DRAG_MODE) {
-        if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
-            beginScrollingPan();
-            return;
-        }
-
-        if (scrollingPanPointerDown)
-            endScrollingPan();
         return;
     }
 

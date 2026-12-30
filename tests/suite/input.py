@@ -37,6 +37,11 @@ with Desk("input") as d:
     d.input("down", "sleep", 60, "up")
     saw = app_saw()
     check("a click reaches the app", "press 1" in saw, saw)
+    view = d.camera("DP-1")["view"]
+    d.input("mdown", "sleep", 60, "mup", "sleep", 700, "mdown", "sleep", 60, *slide(6, 3), "mup")
+    saw = app_saw()
+    check("so do middle clicks and drags", saw == ["press 2", "release 2"] * 2 and d.camera("DP-1")["view"] == view, saw)
+    at(d.shown_at("events", "DP-1"))
     z = zoom()
     d.input("wheel", 1, "sleep", 30, "wheel", 1)
     saw = app_saw()
@@ -93,7 +98,7 @@ with Desk("input") as d:
     check("SUPER + right-drag resizes it", d.places()["events"][2] != size, d.places())
 
     def off_grid(*edges):
-        return [e for e in edges if min(e % 80, 80 - e % 80) > 1]
+        return [e for e in edges if min(e % 30, 30 - e % 30) > 1]
 
     _, (left, top), (w, h), _ = d.places()["events"]
     check("the dragged edges are on the grid", not off_grid(left + w, top + h), d.places())
