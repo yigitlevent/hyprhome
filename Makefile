@@ -28,7 +28,7 @@ all: $(OBJECTS)
 	mv -f $(OUT).next $(OUT)
 
 # The lens shader is compiled into the plugin (#embed in BarrelShader.cpp).
-$(OBJDIR)/BarrelShader.o: src/shaders/barrel.frag
+$(OBJDIR)/render/BarrelShader.o: src/render/barrel.frag
 
 $(OBJDIR)/%.o: src/%.cpp $(VERSION_HEADER) $(HEADERS)
 	@mkdir -p $(dir $@)

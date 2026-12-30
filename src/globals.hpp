@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <functional>
 
-using WORKSPACEID = int64_t;
+using WORKSPACEID                              = int64_t;
 inline constexpr WORKSPACEID WORKSPACE_INVALID = -1;
 
 inline WORKSPACEID workspaceIdOf(const PHLWORKSPACE& ws) {
@@ -31,3 +31,6 @@ inline HANDLE SCROLLOVERVIEW_HANDLE = nullptr;
 
 bool ensureScrollOverviewHooks();
 void disableScrollOverviewHooks();
+
+// Set once the plugin is being removed: nothing new may start.
+inline bool g_unloading = false;

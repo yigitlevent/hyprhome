@@ -1,0 +1,104 @@
+#pragma once
+
+// Everything the canvas needs from Hyprland. Plugins may use its private
+// members, so they are opened up here and nowhere else.
+
+#include <algorithm>
+#include <any>
+#include <array>
+#include <cctype>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <limits>
+#include <map>
+#include <optional>
+#include <random>
+#include <set>
+#include <sstream>
+#include <string_view>
+#include <unordered_set>
+
+#include <dlfcn.h>
+#include <unistd.h>
+#include <linux/input-event-codes.h>
+
+#include <iostream>
+#include <list>
+#include <memory>
+#include <span>
+#include <unordered_map>
+#include <variant>
+
+#define private   public
+#define protected public
+#include <hyprland/src/state/MonitorState.hpp>
+#include <hyprland/src/state/WorkspaceState.hpp>
+#include <hyprland/src/desktop/view/Popup.hpp>
+#include <hyprland/src/render/Renderer.hpp>
+#include <hyprland/src/Compositor.hpp>
+#include <hyprland/src/config/ConfigValue.hpp>
+#include <hyprland/src/config/ConfigManager.hpp>
+#include <hyprland/src/config/shared/actions/ConfigActions.hpp>
+#include <hyprland/src/config/shared/animation/AnimationTree.hpp>
+#include <hyprland/src/config/shared/complex/ComplexDataTypes.hpp>
+#include <hyprland/src/protocols/PointerConstraints.hpp>
+#include <hyprland/src/protocols/core/Subcompositor.hpp>
+#include <hyprland/src/pointer/PointerController.hpp>
+#include <hyprland/src/event/EventBus.hpp>
+#include <hyprland/src/animation/AnimationManager.hpp>
+#include <hyprland/src/ipc/s2/S2.hpp>
+#include <hyprland/src/managers/input/InputManager.hpp>
+#include <hyprland/src/keybinds/Manager.hpp>
+#include <hyprland/src/managers/SeatManager.hpp>
+#include <hyprland/src/managers/SessionLockManager.hpp>
+#include <hyprland/src/layout/LayoutManager.hpp>
+#include <hyprland/src/layout/algorithm/Algorithm.hpp>
+#include <hyprland/src/layout/space/Space.hpp>
+#include <hyprland/src/layout/target/Target.hpp>
+#include <hyprland/src/layout/algorithm/tiled/dwindle/DwindleAlgorithm.hpp>
+#include <hyprland/src/layout/algorithm/tiled/scrolling/ScrollingAlgorithm.hpp>
+#include <hyprland/src/desktop/state/GlobalWindowController.hpp>
+#include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
+#include <hyprland/src/desktop/state/FocusState.hpp>
+#include <hyprland/src/desktop/view/Group.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
+#include <hyprland/src/desktop/view/window/WindowGroupMembership.hpp>
+#include <hyprland/src/desktop/view/window/WindowBackend.hpp>
+#include <hyprland/src/desktop/view/window/X11Backend.hpp>
+#include <hyprland/src/desktop/view/WLSurface.hpp>
+#include <hyprland/src/desktop/view/LayerSurface.hpp>
+#include <hyprland/src/desktop/view/Popup.hpp>
+#include <hyprland/src/xwayland/XSurface.hpp>
+#include <hyprland/src/managers/XWaylandManager.hpp>
+#include <hyprland/src/desktop/state/WindowState.hpp>
+#include <hyprland/src/desktop/state/ViewState.hpp>
+#include <hyprland/src/workspace/RegularWorkspace.hpp>
+#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
+#include <hyprland/src/protocols/LayerShell.hpp>
+#include <hyprland/src/protocols/XDGShell.hpp>
+#include <hyprland/src/devices/IKeyboard.hpp>
+#include <hyprland/src/input/Keys.hpp>
+#include <hyprland/src/keybinds/Resolver.hpp>
+#include <hyprland/src/helpers/math/Math.hpp>
+#include <hyprland/src/helpers/time/Time.hpp>
+#include <hyprland/src/plugins/PluginSystem.hpp>
+#include <hyprland/src/render/pass/BorderPassElement.hpp>
+#include <hyprland/src/render/pass/Pass.hpp>
+#include <hyprland/src/render/pass/ClearPassElement.hpp>
+#include <hyprland/src/render/pass/PreBlurElement.hpp>
+#include <hyprland/src/render/pass/RectPassElement.hpp>
+#include <hyprland/src/render/pass/RendererHintsPassElement.hpp>
+#include <hyprland/src/render/pass/SurfacePassElement.hpp>
+#include <hyprland/src/render/pass/TexPassElement.hpp>
+#include <hyprland/src/render/types.hpp>
+#include <hyprland/src/render/decorations/CHyprBorderDecoration.hpp>
+#include <hyprland/src/render/decorations/CHyprDropShadowDecoration.hpp>
+#include <hyprland/src/render/decorations/CHyprInnerGlowDecoration.hpp>
+#include <hyprland/src/render/decorations/CHyprGroupBarDecoration.hpp>
+#include <hyprland/src/render/decorations/DecorationPositioner.hpp>
+#include <hyprutils/utils/ScopeGuard.hpp>
+#undef protected
+#undef private
