@@ -46,7 +46,6 @@ bool CScrollOverview::followCanvasWindow(PHLWINDOW window, bool syncFocus, bool 
     if (!MONITOR || !shouldShowOverviewWindow(window) || closing)
         return false;
 
-    markCanvasCameraActive(MONITOR);
     // The window you go to is the one you see: in front of the others.
     if (syncFocus)
         (void)Config::Actions::alterZOrder("top", window);
@@ -195,7 +194,6 @@ void CScrollOverview::panCamera(const Vector2D& direction) {
         return;
     const float ZOOM = std::max(scale->goal(), 0.01F);
     *viewOffset      = viewOffset->goal() + Vector2D{direction.x * MONITOR->m_size.x, direction.y * MONITOR->m_size.y} * (0.22F / ZOOM);
-    markCanvasCameraActive(MONITOR);
     markBlurDirty();
     damage();
 }

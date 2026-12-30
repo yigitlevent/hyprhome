@@ -54,8 +54,7 @@ void CScrollOverview::onTouchDown(const ITouch::SDownEvent& e, Event::SCallbackI
                     touchPanLastLocal  = LOCAL;
                     touchTapStartLocal = LOCAL;
                     touchTapWindow     = WINDOW;
-                    markCanvasCameraActive(MONITOR);
-                    info.cancelled = true;
+                    info.cancelled     = true;
                     return;
                 }
             }
@@ -104,7 +103,6 @@ void CScrollOverview::onTouchMove(const ITouch::SMotionEvent& e, Event::SCallbac
         const auto SAFEFACTOR = std::max(scale->value(), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
         viewOffset->setValueAndWarp(viewOffset->value() - (LOCAL - touchPanLastLocal) * (1.F / SAFEFACTOR));
         touchPanLastLocal = LOCAL;
-        markCanvasCameraActive(MONITOR);
         markBlurDirty();
         damage();
         requestInputFrame();
@@ -114,7 +112,6 @@ void CScrollOverview::onTouchMove(const ITouch::SMotionEvent& e, Event::SCallbac
     if (closing || scrollOverviewAt(g_pInputManager->getMouseCoordsInternal()).get() != this)
         return;
 
-    markCanvasCameraActive(pMonitor.lock());
     info.cancelled    = true;
     lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
     requestInputFrame();

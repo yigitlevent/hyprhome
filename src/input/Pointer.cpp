@@ -17,8 +17,6 @@ void CScrollOverview::onMouseMove(Event::SCallbackInfo& info) {
     if (dragActiveWindow && handOffWindowDrag())
         return;
 
-    markCanvasCameraActive(pMonitor.lock());
-
     const bool  INVERT_DRAG_MODE = ScrollOverview::Config::getDragMode() == 1;
     const float DRAGTHRESHOLD    = ScrollOverview::Config::getDragThreshold() * (pMonitor ? pMonitor->m_scale : 1.F);
     const float DRAGTHRESHOLDSQ  = std::pow(DRAGTHRESHOLD, 2);
@@ -94,8 +92,6 @@ void CScrollOverview::onMouseButton(const IPointer::SButtonEvent& event, Event::
     const auto INPUTOVERVIEW            = scrollOverviewAt(g_pInputManager->getMouseCoordsInternal());
     if (closing || (g_pointerGrabOverview && g_pointerGrabOverview != this) || (!g_pointerGrabOverview && INPUTOVERVIEW.get() != this && !FORWARDEDTOPLAYERRELEASE))
         return;
-
-    markCanvasCameraActive(pMonitor.lock());
 
     const bool RELEASESPOINTERGRAB = event.state == WL_POINTER_BUTTON_STATE_RELEASED;
     auto       releasePointerGrab  = Hyprutils::Utils::CScopeGuard([this, RELEASESPOINTERGRAB] {
@@ -336,8 +332,6 @@ void CScrollOverview::onCanvasButton(const IPointer::SButtonEvent& event) {
 void CScrollOverview::onMouseAxis(const IPointer::SAxisEvent& e, Event::SCallbackInfo& info) {
     if (info.cancelled || closing || sessionLocked() || scrollOverviewAt(g_pInputManager->getMouseCoordsInternal()).get() != this)
         return;
-
-    markCanvasCameraActive(pMonitor.lock());
 
     info.cancelled       = true;
     const auto MODS      = g_pInputManager->getModsFromAllKBs();

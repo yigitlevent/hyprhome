@@ -418,9 +418,6 @@ bool CScrollOverview::navigatorKeyAction(uint32_t keysym, Input::ModifierMask mo
 
 void CScrollOverview::onKeyboardKey(const IKeyboard::SKeyEvent& event, Event::SCallbackInfo& info) {
     const auto KEYSYM = getOverviewKeysym(event);
-    if (event.state == WL_KEYBOARD_KEY_STATE_RELEASED && (KEYSYM == XKB_KEY_Super_L || KEYSYM == XKB_KEY_Super_R || KEYSYM == XKB_KEY_Meta_L || KEYSYM == XKB_KEY_Meta_R))
-        g_canvasKeyboardNavigationMonitor.reset();
-
     if (sessionLocked()) {
         SpatialOverview::Navigator::stopRepeat();
         return;

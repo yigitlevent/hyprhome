@@ -108,20 +108,18 @@ static SDispatchResult onOverviewDispatcher(std::string arg) {
     return {};
 }
 
+// Moves the focus to the nearest window that way. Fails when the focused screen
+// has no canvas, or its canvas has nothing further that way: the key then does
+// Hyprland's own focus move, which also crosses to the next screen.
 static SDispatchResult onNavigateDispatcher(std::string arg) {
-    // Window ownership is only a surface-storage detail in the shared canvas.
-    // Route arrows through the last camera the user actually interacted with,
-    // and keep that output locked for the duration of the Super key hold.
-    const auto OVERVIEW = canvasNavigationOverview();
-
-    if (!OVERVIEW)
-        return {};
-
     if (arg != "left" && arg != "right" && arg != "up" && arg != "down")
         return {.success = false, .error = "invalid arg. expected left|right|up|down"};
 
-    OVERVIEW->moveSelection(arg);
-    return {};
+    const auto OVERVIEW = scrollOverviewForMonitor(Desktop::focusState()->monitor());
+    if (!OVERVIEW || OVERVIEW->isClosing())
+        return {.success = false, .error = "Open the canvas before using this action"};
+
+    return OVERVIEW->moveSelection(arg) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "No window that way"};
 }
 
 static SDispatchResult onWindowDispatcher(std::string arg) {

@@ -396,6 +396,5 @@ class CScrollOverview : public IOverview {
 // The shared canvas decouples a window's Hyprland owner from the output whose
 // camera the user is operating. Directional key dispatch must resolve through
 // this interaction camera before looking at ordinary window focus.
-SP<IOverview> canvasNavigationOverview();
-void          disarmCanvasSwitcher();
-void          disarmCanvasTimers();
+void disarmCanvasSwitcher();
+void disarmCanvasTimers();

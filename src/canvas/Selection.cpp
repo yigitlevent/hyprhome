@@ -289,19 +289,6 @@ bool CScrollOverview::moveSelection(const std::string& direction) {
     if (!MOVINGLEFT && !MOVINGRIGHT && !MOVINGUP && !MOVINGDOWN)
         return false;
 
-    markCanvasCameraActive(pMonitor.lock());
-    const bool METAHELD = g_pInputManager && (g_pInputManager->getModsFromAllKBs() & Input::HL_MODIFIER_META);
-    if (!METAHELD)
-        g_canvasKeyboardNavigationMonitor.reset();
-    else if (const auto LOCKEDMONITOR = g_canvasKeyboardNavigationMonitor.lock()) {
-        if (LOCKEDMONITOR != pMonitor) {
-            const auto LOCKEDOVERVIEW = scrollOverviewForMonitor(LOCKEDMONITOR);
-            auto*      LOCKEDCANVAS   = LOCKEDOVERVIEW ? dynamic_cast<CScrollOverview*>(LOCKEDOVERVIEW.get()) : nullptr;
-            return LOCKEDCANVAS && LOCKEDCANVAS != this ? LOCKEDCANVAS->moveSelection(direction) : false;
-        }
-    } else
-        g_canvasKeyboardNavigationMonitor = pMonitor;
-
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
         return false;

@@ -3,8 +3,6 @@
 // One canvas, for one screen: opening, closing and what it keeps between the two.
 
 CScrollOverview*                                 g_pointerGrabOverview = nullptr;
-PHLMONITORREF                                    g_canvasKeyboardNavigationMonitor;
-static PHLMONITORREF                             g_canvasActiveCameraMonitor;
 static std::unordered_map<std::string, Vector2D> g_canvasCameraBookmarks;
 // The first canvas of a compositor session restores remembered homes for a
 // short while, so apps started at login find their places as they appear.
@@ -21,39 +19,6 @@ void removeOverview(CScrollOverview* overview) {
         PMONITOR->recheckSolitary();
         g_pHyprRenderer->damageMonitor(PMONITOR);
     }
-}
-
-void markCanvasCameraActive(PHLMONITOR monitor) {
-    if (monitor && scrollOverviewForMonitor(monitor))
-        g_canvasActiveCameraMonitor = monitor;
-}
-
-SP<IOverview> canvasNavigationOverview() {
-    const bool METAHELD = g_pInputManager && (g_pInputManager->getModsFromAllKBs() & Input::HL_MODIFIER_META);
-    if (!METAHELD)
-        g_canvasKeyboardNavigationMonitor.reset();
-
-    if (METAHELD) {
-        if (const auto LOCKEDMONITOR = g_canvasKeyboardNavigationMonitor.lock()) {
-            if (const auto LOCKEDOVERVIEW = scrollOverviewForMonitor(LOCKEDMONITOR))
-                return LOCKEDOVERVIEW;
-            g_canvasKeyboardNavigationMonitor.reset();
-        }
-    }
-
-    SP<IOverview> overview;
-    if (const auto ACTIVECAMERA = g_canvasActiveCameraMonitor.lock())
-        overview = scrollOverviewForMonitor(ACTIVECAMERA);
-
-    if (!overview && g_pInputManager)
-        overview = scrollOverviewAt(g_pInputManager->getMouseCoordsInternal());
-
-    if (!overview)
-        overview = activeScrollOverview();
-
-    if (METAHELD && overview)
-        g_canvasKeyboardNavigationMonitor = overview->pMonitor;
-    return overview;
 }
 
 CScrollOverview* canvasOf(const SP<IOverview>& overview) {
@@ -80,11 +45,7 @@ CScrollOverview::~CScrollOverview() {
     if (backdropSharpFB)
         backdropSharpFB->release();
     backdropSharpFB.reset();
-    const auto MONITOR = pMonitor.lock();
-    if (g_canvasKeyboardNavigationMonitor.lock() == MONITOR)
-        g_canvasKeyboardNavigationMonitor.reset();
-    if (g_canvasActiveCameraMonitor.lock() == MONITOR)
-        g_canvasActiveCameraMonitor.reset();
+    const auto MONITOR   = pMonitor.lock();
     const auto WORKSPACE = MONITOR ? MONITOR->m_activeWorkspace : PHLWORKSPACE{};
     emitFullscreenVisibilityState(getOverviewFullscreenVisibilityWindow(WORKSPACE, Desktop::focusState()->window()), false);
     restoreWorkspaceAnimationOverrides();
@@ -132,11 +93,6 @@ CScrollOverview::~CScrollOverview() {
 CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) : startedOn(startedOn_), swipe(swipe_) {
     const auto PMONITOR = monitor_ ? monitor_ : (startedOn_ && startedOn_->m_monitor ? startedOn_->m_monitor.lock() : Desktop::focusState()->monitor());
     pMonitor            = PMONITOR;
-    if (!g_canvasActiveCameraMonitor) {
-        const bool POINTERONTHIS = PMONITOR && g_pInputManager && PMONITOR->logicalBox().containsPoint(g_pInputManager->getMouseCoordsInternal());
-        if (POINTERONTHIS || Desktop::focusState()->monitor() == PMONITOR)
-            g_canvasActiveCameraMonitor = PMONITOR;
-    }
     SpatialOverview::BarrelShader::enable();
     sharedStateOwner = scrollOverviews().empty();
 

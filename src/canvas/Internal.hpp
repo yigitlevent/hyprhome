@@ -82,7 +82,6 @@ extern std::unordered_set<uint32_t>                                          g_t
 extern PHLWINDOWREF                                                          g_pseudoFocusedWindow;
 extern Time::steady_tp                                                       g_pseudoFocusUntil;
 extern std::unordered_set<const void*>                                       g_canvasManagedTargets;
-extern PHLMONITORREF                                                         g_canvasKeyboardNavigationMonitor;
 extern int                                                                   g_canvasInternalFocusDepth;
 extern std::unordered_map<uint64_t, SCanvasSavedWindow>                      g_canvasNativeLayout;
 extern std::unordered_map<uint64_t, CBox>                                    g_canvasSpatialLayout;
@@ -145,8 +144,6 @@ bool canvasCursorHidden();
 
 // canvas/Canvas.cpp
 void             removeOverview(CScrollOverview* overview);
-void             markCanvasCameraActive(PHLMONITOR monitor);
-SP<IOverview>    canvasNavigationOverview();
 CScrollOverview* canvasOf(const SP<IOverview>& overview);
 CScrollOverview* activeCanvasOverview();
 std::string      jsonString(const std::string& text);
