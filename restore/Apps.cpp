@@ -63,8 +63,10 @@ static std::string folderOf(int pid) {
     return !error && std::filesystem::is_directory(PATH, error) ? PATH.string() : "";
 }
 
-// The conversation named in the window title ("OC | name").
-static Command opencodeCommand(const std::string& title, const std::string& folder, const Command& otherwise) {
+// The conversation named in the window title ("OC | name"). It can belong to
+// another folder than the one opencode runs in, so all of them are searched,
+// without the archived ones. An opencode that can't do that lists its folder's.
+static Command opencodeCommand(const std::string& title, const std::string& folder) {
     if (!title.starts_with("OC | "))
         return {"opencode"}; // nothing has been said in it yet
     auto name = title.substr(5);
@@ -75,15 +77,22 @@ static Command opencodeCommand(const std::string& title, const std::string& fold
         if (start.ends_with(end))
             start.resize(start.size() - end.size());
     }
-    try {
-        const auto SESSIONS = Json::parse(runAndRead({"opencode", "session", "list", "--format", "json"}, folder, 3));
-        for (const auto& session : SESSIONS.items()) {
-            const auto TITLE = session["title"].text();
-            if (TITLE == name || (start != name && TITLE.starts_with(start)))
-                return {"opencode", "--session", session["id"].text()};
-        }
-    } catch (const std::runtime_error&) {}
-    return otherwise;
+    static const Command ALL    = {"opencode", "api", "get", "/api/session?archived=false&parentID=null&limit=500"};
+    static const Command FOLDER = {"opencode", "session", "list", "--format", "json"};
+    for (const auto& command : {ALL, FOLDER}) {
+        try {
+            const auto  REPLY    = Json::parse(runAndRead(command, folder, 3));
+            const auto& SESSIONS = REPLY["data"].isNull() ? REPLY : REPLY["data"];
+            for (const auto& session : SESSIONS.items()) {
+                const auto TITLE = session["title"].text();
+                if (TITLE == name || (start != name && TITLE.starts_with(start)))
+                    return {"opencode", "--session", session["id"].text()};
+            }
+            if (!SESSIONS.items().empty())
+                break;
+        } catch (const std::runtime_error&) {}
+    }
+    return {"opencode"}; // not "the last one": that can be any other
 }
 
 static Apps::Start startOfTerminal(const Hyprland::Window& window) {
@@ -111,7 +120,7 @@ static Apps::Start startOfTerminal(const Hyprland::Window& window) {
         if (folder.empty())
             folder = Files::home();
         if (IT->second)
-            command = NAME == "opencode" ? opencodeCommand(window.title, folder, *IT->second) : *IT->second;
+            command = NAME == "opencode" ? opencodeCommand(window.title, folder) : *IT->second;
         else {
             command = argumentsOf(pid);
             command.resize(std::max<size_t>(command.size(), 1));

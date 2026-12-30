@@ -17,7 +17,7 @@ static Settings readSettings(const std::string& text) {
     Settings out;
     for (const auto* program : {"btop", "htop", "nvtop", "nvim", "vim", "yazi", "lazygit"})
         out.terminalPrograms[program] = std::nullopt;
-    out.terminalPrograms["opencode"] = Command{"opencode", "--continue"}; // or the exact conversation, see Apps.cpp
+    out.terminalPrograms["opencode"] = Command{"opencode"}; // with its conversation, see Apps.cpp
     out.terminalPrograms["claude"]   = Command{"claude", "--continue"};
     if (text.empty())
         return out;
