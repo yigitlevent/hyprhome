@@ -42,9 +42,10 @@ hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
 
 
 class Desk:
-    def __init__(self, name, config="", files={}):
+    def __init__(self, name, config="", files={}, plugin=True):
         """config is added to the end of hyprland.lua; files ({path: text}) are
-        there, in the folder of this desktop, before it starts."""
+        there, in the folder of this desktop, before it starts; plugin=False
+        starts it without hyprhome."""
         self.name = name
         self.dir = f"{ROOT}/.build/test/{name}"
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -53,6 +54,7 @@ class Desk:
             os.makedirs(os.path.dirname(f"{self.dir}/{path}"), exist_ok=True)
             with open(f"{self.dir}/{path}", "w") as f:
                 f.write(text)
+        self.plugin = plugin
         self.hypr = self.kwin = None
         try:
             self._start(config)
@@ -77,15 +79,24 @@ class Desk:
         wait(lambda: os.path.exists(f"{RUNTIME}/{sock}"), 15)
         time.sleep(1)
 
-        with open(f"{ROOT}/examples/hyprhome.lua") as f, open(f"{self.dir}/canvas.lua", "w") as out:
-            out.write(f.read())
-        with open(f"{self.dir}/hyprland.lua", "w") as f:
-            f.write(f'{CONFIG}\nhl.plugin.load("{PLUGIN}")\ndofile("{self.dir}/canvas.lua")\n{config}')
-        env = dict(base, WAYLAND_DISPLAY=sock, XDG_STATE_HOME=f"{self.dir}/state",
-                   XDG_CONFIG_HOME=f"{self.dir}/config")
-        os.makedirs(env["XDG_CONFIG_HOME"])
-        with open(f"{self.dir}/hyprland.log", "w") as log:
-            self.hypr = subprocess.Popen(["Hyprland", "--config", f"{self.dir}/hyprland.lua"],
+        # Everything of this desktop, its home folder included, is in self.dir.
+        self.config = f"{self.dir}/config/hypr"
+        env = dict(base, WAYLAND_DISPLAY=sock, HOME=f"{self.dir}/home", XDG_STATE_HOME=f"{self.dir}/state",
+                   XDG_CONFIG_HOME=f"{self.dir}/config", XDG_DATA_HOME=f"{self.dir}/data")
+        for folder in (env["HOME"], self.config):
+            os.makedirs(folder, exist_ok=True)
+        lines = [CONFIG]
+        if self.plugin:
+            lines += [f'hl.plugin.load("{PLUGIN}")', f'dofile("{ROOT}/examples/hyprhome.lua")']
+        with open(f"{self.config}/hyprland.lua", "w") as f:
+            f.write("\n".join([*lines, config]) + "\n")
+        self.env = env
+        self._login()
+
+    def _login(self):
+        env = self.env
+        with open(f"{self.dir}/hyprland.log", "a") as log:
+            self.hypr = subprocess.Popen(["Hyprland", "--config", f"{self.config}/hyprland.lua"],
                                          env=env, stdout=log, stderr=log, start_new_session=True)
 
         def instance():
@@ -101,6 +112,14 @@ class Desk:
             self.ctl("output", "create", "headless", screen)
         time.sleep(1)
         self.monitors = {m["name"]: m for m in self.query("monitors")}
+
+    def relogin(self):
+        """Log out and in again."""
+        self.hypr.terminate()
+        self.hypr.wait(10)
+        self.env.update(WAYLAND_DISPLAY=f"canvas-test-{self.name}")
+        self.env.pop("HYPRLAND_INSTANCE_SIGNATURE")
+        self._login()
 
     def stop(self):
         for p in (self.hypr, self.kwin):
