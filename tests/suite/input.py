@@ -58,6 +58,17 @@ with Desk("input") as d:
     d.input("wheel", 1, "sleep", 20, "wheel", 1)
     time.sleep(.5)
 
+    d.input("mods", CTRL, *["wheel", -1, "sleep", 40] * 12, "mods", 0)
+    time.sleep(.8)
+    check("zooming in stops at the real size", zoom() == 1, zoom())
+    d.act("fit")
+    at(d.shown_at("events", "DP-1"))
+    app_saw()
+    d.input("mods", CTRL, *["wheel", -1, "sleep", 40] * 12, "mods", 0, "sleep", 600, "down", "sleep", 60, "up")
+    saw = app_saw()
+    check("where clicks reach the app too", zoom() == 1 and "press 1" in saw, (zoom(), saw))
+    d.act("fit")
+
     at(empty)
     view, places = d.camera("DP-1")["view"], d.places()
     d.input("down", "sleep", 60, *slide(20, -10), "up")

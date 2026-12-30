@@ -313,7 +313,7 @@ namespace Hyprhome::Config {
         HyprlandAPI::addConfigValueV2(
             HYPRHOME_HANDLE, makeShared<CFloatValue>("plugin:hyprhome:canvas:min_zoom", "minimum shared-canvas camera zoom", 0.05F, SFloatValueOptions{.min = 0.049F, .max = 2.F}));
         HyprlandAPI::addConfigValueV2(
-            HYPRHOME_HANDLE, makeShared<CFloatValue>("plugin:hyprhome:canvas:max_zoom", "maximum shared-canvas camera zoom", 2.5F, SFloatValueOptions{.min = 0.1F, .max = 8.F}));
+            HYPRHOME_HANDLE, makeShared<CFloatValue>("plugin:hyprhome:canvas:max_zoom", "maximum shared-canvas camera zoom", 1.F, SFloatValueOptions{.min = 0.1F, .max = 8.F}));
         HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE,
                                       makeShared<CFloatValue>("plugin:hyprhome:canvas:zoom_step", "wheel zoom strength", 0.12F, SFloatValueOptions{.min = 0.01F, .max = 1.F}));
         HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CBoolValue>("plugin:hyprhome:canvas:auto_float", "detach canvas windows from tiling", true));

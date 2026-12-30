@@ -60,7 +60,7 @@ hl.config({
       canvas = {
         initial_zoom = 0.72,
         min_zoom = 0.05,
-        max_zoom = 2.5,
+        max_zoom = 1.0, -- 1.0: never larger than the real size
         zoom_step = 0.12,
         auto_float = true,
         auto_place = true,
