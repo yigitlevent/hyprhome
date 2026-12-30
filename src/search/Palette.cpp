@@ -169,7 +169,7 @@ namespace Hyprhome::Hud {
             } else if (param.kind == Tuning::EKind::COLOR) {
                 // The accent is the theme's, already resolved (presets, auto).
                 const double SIZE = 18.0 * s, SX = right - SIZE;
-                roundedRect(cr, SX, MID - SIZE / 2.0, SIZE, SIZE, 4.0 * s);
+                roundedRect(cr, SX, MID - SIZE / 2.0, SIZE, SIZE, theme.smallRounding(4.0) * s);
                 setColor(cr, theme.accent);
                 cairo_fill_preserve(cr);
                 setColor(cr, selected ? theme.onAccent : CHyprColor{1.F, 1.F, 1.F, 0.35F});
@@ -260,7 +260,7 @@ namespace Hyprhome::Hud {
         if (THEME.panel.a > 0.001F) {
             // Even on every side, so the padding reads the same all round.
             shadow(cr, M, M, W, CONTAINERH, R + 7.0 * s, THEME.panelShadowSize * s, THEME.panelShadow, 0.0);
-            roundedRect(cr, M, M, W, CONTAINERH, R + 7.0 * s);
+            roundedRect(cr, M, M, W, CONTAINERH, R + THEME.smallRounding(7.0) * s);
             cairo_pattern_t* fill = cairo_pattern_create_linear(0, M, 0, M + CONTAINERH);
             const auto       TOP  = mix(THEME.panel, CHyprColor{1, 1, 1, THEME.panel.a}, 0.035F);
             cairo_pattern_add_color_stop_rgba(fill, 0, TOP.r, TOP.g, TOP.b, TOP.a);
@@ -352,7 +352,7 @@ namespace Hyprhome::Hud {
                     const auto   TEXT   = ui("Enter");
                     const double BADGEW = measureText(BADGE, TEXT) + 26.0 * s;
                     const double BADGEH = std::min(34.0, THEME.rowH * 0.59) * s;
-                    roundedRect(cr, rightEdge - BADGEW + 4.0 * s, MID - BADGEH / 2.0, BADGEW, BADGEH, std::min(7.0 * s, BADGEH / 2.0));
+                    roundedRect(cr, rightEdge - BADGEW + 4.0 * s, MID - BADGEH / 2.0, BADGEW, BADGEH, std::min(THEME.smallRounding(7.0) * s, BADGEH / 2.0));
                     cairo_set_source_rgba(cr, 0.03, 0.03, 0.03, 1.0);
                     cairo_fill(cr);
                     drawText(cr, BADGE, TEXT, rightEdge - BADGEW + 4.0 * s + 13.0 * s, MID, THEME.accent);

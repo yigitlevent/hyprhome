@@ -316,6 +316,8 @@ namespace Hyprhome::BarrelShader {
         set4f("minimapViewport", data.viewport);
         set3f("minimapActiveColor", data.activeColor);
         set3f("minimapInactiveColor", data.inactiveColor);
+        set3f("minimapPanelColor", data.panelColor);
+        set1f("minimapMaxRounding", data.maxRounding);
         set1f("minimapOpacity", data.opacity);
         set1f("minimapTransition", data.transition);
         set1i("minimapWindowCount", sc<int>(WINDOWCOUNT));

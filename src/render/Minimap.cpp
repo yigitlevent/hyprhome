@@ -105,6 +105,9 @@ void CCanvas::renderCanvasMinimap(PHLMONITOR monitor) {
     const auto ACTIVEGRADIENT = NAVIGATOR ? Config::CGradientValueData{Hyprhome::Hud::theme().accent} : gradientFor("general:col.active_border", Colors::WHITE);
     const auto INACTIVEGRADIENT =
         NAVIGATOR ? Config::CGradientValueData{CHyprColor{0.5F, 0.5F, 0.51F, 1.F}} : gradientFor("general:col.inactive_border", CHyprColor{0.45F, 0.48F, 0.55F, 1.F});
+    const auto  PANELCOLOR  = Hyprhome::Hud::theme().minimapPanel;
+    const float MAXROUNDING = Hyprhome::Hud::theme().rounding * 1.5F * MONITORSCALE;
+    const auto  roundness   = [&](float px) { return sc<int>(std::round(std::min(px * MONITORSCALE, MAXROUNDING))); };
     CHyprColor activeColor   = ACTIVEGRADIENT.m_colors.empty() ? Colors::WHITE : ACTIVEGRADIENT.m_colors.front();
     CHyprColor inactiveColor = INACTIVEGRADIENT.m_colors.empty() ? CHyprColor{0.45F, 0.48F, 0.55F, 1.F} : INACTIVEGRADIENT.m_colors.front();
 
@@ -117,6 +120,8 @@ void CCanvas::renderCanvasMinimap(PHLMONITOR monitor) {
     shaderMinimap.viewport      = toArray(mapWorldBox(VIEWPORTWORLD));
     shaderMinimap.activeColor   = {activeColor.r, activeColor.g, activeColor.b};
     shaderMinimap.inactiveColor = {inactiveColor.r, inactiveColor.g, inactiveColor.b};
+    shaderMinimap.panelColor    = {PANELCOLOR.r, PANELCOLOR.g, PANELCOLOR.b};
+    shaderMinimap.maxRounding   = MAXROUNDING;
     shaderMinimap.opacity       = Hyprhome::Config::getCanvasMinimapOpacity();
     shaderMinimap.transition    = TRANSITION;
 
@@ -140,8 +145,8 @@ void CCanvas::renderCanvasMinimap(PHLMONITOR monitor) {
 
     CRectPassElement::SRectData background;
     background.box           = PANEL.copy().round();
-    background.color         = CHyprColor{0.025F, 0.03F, 0.045F, Hyprhome::Config::getCanvasMinimapOpacity() * TRANSITION};
-    background.round         = sc<int>(std::round(14.F * MONITORSCALE));
+    background.color         = CHyprColor{PANELCOLOR.r, PANELCOLOR.g, PANELCOLOR.b, Hyprhome::Config::getCanvasMinimapOpacity() * TRANSITION};
+    background.round         = roundness(14.F);
     background.roundingPower = 2.F;
     Render::IHyprRenderer::currentPass(g_pHyprRenderer->context()).add(makeUnique<CRectPassElement>(background));
 
@@ -156,7 +161,7 @@ void CCanvas::renderCanvasMinimap(PHLMONITOR monitor) {
         CRectPassElement::SRectData marker;
         marker.box           = mapWorldBox(WINDOW->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT));
         marker.color         = color;
-        marker.round         = sc<int>(std::round(3.F * MONITORSCALE));
+        marker.round         = roundness(3.F);
         marker.roundingPower = 2.F;
         Render::IHyprRenderer::currentPass(g_pHyprRenderer->context()).add(makeUnique<CRectPassElement>(marker));
     }
@@ -166,7 +171,7 @@ void CCanvas::renderCanvasMinimap(PHLMONITOR monitor) {
     CRectPassElement::SRectData viewportFill;
     viewportFill.box           = mapWorldBox(VIEWPORTWORLD);
     viewportFill.color         = viewportColor;
-    viewportFill.round         = sc<int>(std::round(5.F * MONITORSCALE));
+    viewportFill.round         = roundness(5.F);
     viewportFill.roundingPower = 2.F;
     Render::IHyprRenderer::currentPass(g_pHyprRenderer->context()).add(makeUnique<CRectPassElement>(viewportFill));
 
@@ -194,8 +199,8 @@ void CCanvas::renderCanvasMinimap(PHLMONITOR monitor) {
     if (!ARRANGEBUTTON.empty()) {
         CRectPassElement::SRectData buttonBackground;
         buttonBackground.box           = ARRANGEBUTTON;
-        buttonBackground.color         = CHyprColor{0.025F, 0.03F, 0.045F, Hyprhome::Config::getCanvasMinimapOpacity() * TRANSITION};
-        buttonBackground.round         = sc<int>(std::round(10.F * MONITORSCALE));
+        buttonBackground.color         = CHyprColor{PANELCOLOR.r, PANELCOLOR.g, PANELCOLOR.b, Hyprhome::Config::getCanvasMinimapOpacity() * TRANSITION};
+        buttonBackground.round         = roundness(10.F);
         buttonBackground.roundingPower = 2.F;
         Render::IHyprRenderer::currentPass(g_pHyprRenderer->context()).add(makeUnique<CRectPassElement>(buttonBackground));
 

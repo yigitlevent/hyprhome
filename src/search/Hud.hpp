@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 #include "globals.hpp"
 #include "search/Navigator.hpp"
 
@@ -24,6 +26,7 @@ namespace Hyprhome::Hud {
     struct STheme {
         CHyprColor  accent;   // the selected row, the caret, key names
         CHyprColor  onAccent; // text on the accent
+        CHyprColor  minimapPanel{0.025F, 0.03F, 0.045F, 1.F};
         CHyprColor  panel;    // the container
         CHyprColor  card;     // rows
         CHyprColor  edge;     // hairlines
@@ -42,6 +45,11 @@ namespace Hyprhome::Hud {
         double      panelPad = 10.0, panelShadow = 1.0, panelShadowSize = 30.0; // the palette's container
         CHyprColor  searchEdge;                                                 // border and glow color; alpha is the border opacity
         std::string signature;                                                  // all of the above, for texture cache keys
+
+        // Small parts are never rounder than the rows.
+        double smallRounding(double px) const {
+            return std::min(px, sc<double>(rounding));
+        }
     };
 
     const STheme& theme();

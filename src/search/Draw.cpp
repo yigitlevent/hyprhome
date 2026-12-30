@@ -211,7 +211,7 @@ namespace Hyprhome::Hud {
     // An app icon in a rounded well, or its category code when the app
     // ships no icon.
     void iconWell(cairo_t* cr, const PHLWINDOW& window, double x, double y, double size, double s, bool selected, const STheme& theme) {
-        roundedRect(cr, x, y, size, size, 8.0 * s);
+        roundedRect(cr, x, y, size, size, theme.smallRounding(8.0) * s);
         if (selected)
             cairo_set_source_rgba(cr, 0.03, 0.03, 0.03, 0.9);
         else

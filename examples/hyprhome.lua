@@ -114,6 +114,9 @@ hl.config({
         row_height = 58,
         rounding = 11,
         panel_opacity = 0.94,
+        panel_color = "auto",   -- #rrggbb; the minimap has it too
+        row_color = "auto",     -- the results and the search field
+        text_color = "auto",
         uppercase = true,
         letter_spacing = 1.0,
         query_size = 17,

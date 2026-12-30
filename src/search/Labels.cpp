@@ -244,7 +244,7 @@ namespace Hyprhome::Hud {
         auto*     cr      = cairo_create(surface);
         cairo_set_antialias(cr, CAIRO_ANTIALIAS_BEST);
 
-        roundedRect(cr, 0.5, 0.5, TEXW - 1.0, TEXH - 1.0, 4.0 * s);
+        roundedRect(cr, 0.5, 0.5, TEXW - 1.0, TEXH - 1.0, THEME.smallRounding(4.0) * s);
         setColor(cr, selected ? THEME.accent : withAlpha(THEME.panel, 0.9F));
         cairo_fill_preserve(cr);
         setColor(cr, selected ? THEME.accent : THEME.edge);

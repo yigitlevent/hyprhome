@@ -114,6 +114,18 @@ namespace Hyprhome::Hud {
         theme.text            = CHyprColor{0.93F, 0.93F, 0.93F, 1.F};
         theme.textDim         = CHyprColor{0.56F, 0.56F, 0.57F, 1.F};
         theme.textFaint       = CHyprColor{0.36F, 0.36F, 0.37F, 1.F};
+        const auto SETCOLOR = [](const char* name) { return parseHex(Hyprhome::Config::getValue<std::string>(std::string{"plugin:hyprhome:navigator:"} + name)); };
+        if (const auto COLOR = SETCOLOR("panel_color")) {
+            theme.panel        = *COLOR;
+            theme.minimapPanel = *COLOR;
+        }
+        if (const auto COLOR = SETCOLOR("row_color"))
+            theme.card = *COLOR;
+        if (const auto COLOR = SETCOLOR("text_color")) {
+            theme.text      = withAlpha(*COLOR, 1.F);
+            theme.textDim   = CHyprColor{COLOR->r * 0.6F, COLOR->g * 0.6F, COLOR->b * 0.6F, 1.F};
+            theme.textFaint = CHyprColor{COLOR->r * 0.4F, COLOR->g * 0.4F, COLOR->b * 0.4F, 1.F};
+        }
         theme.font            = Hyprhome::Config::getNavigatorMonoFont();
         if (theme.font.empty())
             theme.font = "Monospace";
@@ -152,7 +164,7 @@ namespace Hyprhome::Hud {
                                       hex(theme.accent), hex(theme.card), hex(theme.searchEdge), theme.font, theme.hudScale, theme.width, theme.top, theme.rows, theme.rowH,
                                       theme.searchH, theme.rounding, theme.tracking, theme.uppercase, theme.corners, theme.querySize, theme.titleSize, theme.detailSize,
                                       theme.cornerSize, theme.labelSize, theme.searchBorder, theme.searchGlow, PANELALPHA, theme.searchEdge.a) +
-            std::format("|{:.1f}|{:.2f}|{:.1f}", theme.panelPad, theme.panelShadow, theme.panelShadowSize);
+            std::format("|{:.1f}|{:.2f}|{:.1f}|{}{}", theme.panelPad, theme.panelShadow, theme.panelShadowSize, hex(theme.panel), hex(theme.text));
         g_theme = theme;
     }
 

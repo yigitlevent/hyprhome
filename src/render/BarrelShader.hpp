@@ -21,6 +21,8 @@ namespace Hyprhome::BarrelShader {
         int                               focusedIndex = -1;
         std::array<float, 3>              activeColor{};
         std::array<float, 3>              inactiveColor{};
+        std::array<float, 3>              panelColor{};
+        float                             maxRounding = 0.F; // device pixels
         float                             opacity    = 0.F;
         float                             transition = 0.F;
     };

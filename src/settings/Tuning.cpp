@@ -309,6 +309,9 @@ namespace Hyprhome::Tuning {
                     break;
             }
         }
+        HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CStringValue>("plugin:hyprhome:navigator:panel_color", "background of the search panel and the minimap: #rrggbb, or auto", Hyprlang::STRING{"auto"}));
+        HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CStringValue>("plugin:hyprhome:navigator:row_color", "background of the results and the search field: #rrggbb, or auto", Hyprlang::STRING{"auto"}));
+        HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CStringValue>("plugin:hyprhome:navigator:text_color", "text in the search panel and on the map: #rrggbb, or auto", Hyprlang::STRING{"auto"}));
         HyprlandAPI::addConfigValueV2(
             HYPRHOME_HANDLE,
             makeShared<CStringValue>("plugin:hyprhome:navigator:search_border_color", "search field border and glow color: accent, or #rrggbb", Hyprlang::STRING{"accent"}));

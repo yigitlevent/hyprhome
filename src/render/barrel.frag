@@ -30,6 +30,8 @@ uniform int minimapWindowCount;
 uniform int minimapFocusedIndex;
 uniform vec3 minimapActiveColor;
 uniform vec3 minimapInactiveColor;
+uniform vec3 minimapPanelColor;
+uniform float minimapMaxRounding;
 uniform float minimapOpacity;
 uniform float minimapTransition;
 
@@ -97,21 +99,21 @@ vec4 composeMinimap(vec4 base) {
 
     vec2 point = screenPoint();
     vec4 color = base;
-    float panelRadius = max(6.0, min(minimapPanel.z, minimapPanel.w) * 0.075);
+    float panelRadius = min(max(6.0, min(minimapPanel.z, minimapPanel.w) * 0.075), minimapMaxRounding);
     float panelMask = roundedMask(point, minimapPanel, panelRadius);
     if (panelMask > 0.0) {
-        color = blendOverlay(color, vec3(0.025, 0.030, 0.045), minimapOpacity * minimapTransition * panelMask);
+        color = blendOverlay(color, minimapPanelColor, minimapOpacity * minimapTransition * panelMask);
 
         for (int i = 0; i < MAX_MINIMAP_WINDOWS; ++i) {
             if (i >= minimapWindowCount)
                 break;
             bool focused = i == minimapFocusedIndex;
-            float markerMask = roundedMask(point, minimapWindows[i], 3.0);
+            float markerMask = roundedMask(point, minimapWindows[i], min(3.0, minimapMaxRounding));
             color = blendOverlay(color, focused ? minimapActiveColor : minimapInactiveColor,
                                  (focused ? 0.92 : 0.58) * (1.0 - minimapWindowDim[i]) * minimapTransition * markerMask);
         }
 
-        float viewportRadius = 5.0;
+        float viewportRadius = min(5.0, minimapMaxRounding);
         float viewportFill = roundedMask(point, minimapViewport, viewportRadius);
         color = blendOverlay(color, minimapActiveColor, 0.12 * minimapTransition * viewportFill);
         float viewportBorder = roundedBorderMask(point, minimapViewport, viewportRadius, 2.0);
@@ -121,10 +123,10 @@ vec4 composeMinimap(vec4 base) {
         color = blendOverlay(color, minimapInactiveColor, 0.50 * minimapTransition * panelBorder);
     }
 
-    float buttonRadius = max(5.0, min(minimapArrangeButton.z, minimapArrangeButton.w) * 0.22);
+    float buttonRadius = min(max(5.0, min(minimapArrangeButton.z, minimapArrangeButton.w) * 0.22), minimapMaxRounding);
     float buttonMask = roundedMask(point, minimapArrangeButton, buttonRadius);
     if (buttonMask > 0.0) {
-        color = blendOverlay(color, vec3(0.025, 0.030, 0.045), minimapOpacity * minimapTransition * buttonMask);
+        color = blendOverlay(color, minimapPanelColor, minimapOpacity * minimapTransition * buttonMask);
         float buttonBorder = roundedBorderMask(point, minimapArrangeButton, buttonRadius, 1.0);
         color = blendOverlay(color, minimapInactiveColor, 0.65 * minimapTransition * buttonBorder);
 
@@ -138,7 +140,7 @@ vec4 composeMinimap(vec4 base) {
         for (int row = 0; row < 3; ++row) {
             for (int column = 0; column < 2; ++column) {
                 vec2 pos = minimapArrangeButton.xy + inset + vec2(float(column) * (cell.x + gap.x), float(row) * (cell.y + gap.y));
-                float cellMask = roundedMask(point, vec4(pos, cell), 1.5);
+                float cellMask = roundedMask(point, vec4(pos, cell), min(1.5, minimapMaxRounding));
                 color = blendOverlay(color, minimapActiveColor, 0.88 * minimapTransition * cellMask);
             }
         }
