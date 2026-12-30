@@ -254,7 +254,9 @@ PHLWINDOW CCanvas::canvasDesktopWindowAtPoint(const Vector2D& point, CBox* rende
     return {};
 }
 
-CBox CCanvas::snapCanvasWindowBox(const CBox& box, PHLMONITOR monitor) const {
+// All edges on the grid. With a target its size too, unless the app can't have
+// that size; grow makes it no smaller than it was.
+CBox CCanvas::snapCanvasWindowBox(const CBox& box, PHLMONITOR monitor, const SP<Layout::ITarget>& target, bool grow) const {
     if (!Hyprhome::Config::getCanvasSnapEnabled() || !monitor)
         return box;
 
@@ -265,6 +267,22 @@ CBox CCanvas::snapCanvasWindowBox(const CBox& box, PHLMONITOR monitor) const {
     // exact multiple of the grid interval.
     result.x = std::round(result.x / SNAP) * SNAP;
     result.y = std::round(result.y / SNAP) * SNAP;
+    if (!target)
+        return result;
+
+    const auto MIN = target->minSize(), MAX = target->maxSize();
+    const auto snap = [SNAP, grow](double size, double min, double max) {
+        if (max > 0 && max - min < 1)
+            return size;
+        double cells = std::max(1.0, grow ? std::ceil(size / SNAP - 0.01) : std::round(size / SNAP));
+        if (cells * SNAP < min)
+            cells = std::ceil(min / SNAP);
+        if (max > 0 && cells * SNAP > max)
+            cells = std::floor(max / SNAP);
+        return cells >= 1 && cells * SNAP >= min ? cells * SNAP : size;
+    };
+    result.width  = snap(result.width, MIN ? MIN->x : 0, MAX ? MAX->x : 0);
+    result.height = snap(result.height, MIN ? MIN->y : 0, MAX ? MAX->y : 0);
     return result;
 }
 

@@ -384,7 +384,7 @@ bool CCanvas::scatterCanvasWindows() {
         const double   ROWSHIFT = (COLUMNS - INROW) * CELL.x * 0.5;
         const Vector2D SLACK{std::max(0.0, CELL.x - GAP - item.size.x), std::max(0.0, CELL.y - GAP - item.size.y)};
         const Vector2D POS = ORIGIN + Vector2D{COL * CELL.x + ROWSHIFT, ROW * CELL.y} + Vector2D{GAP * 0.5, GAP * 0.5} + Vector2D{SLACK.x * unit(rng), SLACK.y * unit(rng)};
-        const CBox     BOX{Vector2D{std::round(POS.x), std::round(POS.y)}, item.size};
+        const auto     BOX = snapCanvasWindowBox(CBox{Vector2D{std::round(POS.x), std::round(POS.y)}, item.size}, MONITOR, item.target);
         item.target->rememberFloatingSize(BOX.size());
         item.target->setPositionGlobal(BOX);
         item.target->warpPositionSize();

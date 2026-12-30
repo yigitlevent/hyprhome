@@ -78,9 +78,12 @@ class CCanvas : public IOverview {
     void               revealSwitcher();
     void               finishSwitcher(bool cancel = false);
     void               noteCanvasLayoutChanged();
-    void               noteWindowMovedHere(const PHLWINDOW& window); // null: one moved elsewhere
+    void               noteWindowMovedHere(const PHLWINDOW& window, bool mayGoHome = true); // null: one moved elsewhere
     Vector2D           restingCameraOffset() const;
+    float              restingZoom() const;
     void               warpCameraOffset(const Vector2D& offset);
+    void               placeInView(const PHLWINDOW& window, const Vector2D& size);
+    CBox               snapCanvasWindowBox(const CBox& box, PHLMONITOR monitor, const SP<Layout::ITarget>& target = nullptr, bool grow = false) const;
     bool               followCanvasWindow(PHLWINDOW window, bool syncFocus, bool animate = true);
     void               checkpointCanvas();
 
@@ -194,14 +197,17 @@ class CCanvas : public IOverview {
     CBox       canvasDesktopWindowBox(const PHLWINDOW& window, bool atGoal = false) const;
     PHLWINDOW  canvasDesktopWindowAtPoint(const Vector2D& point, CBox* renderedBox = nullptr, Vector2D* surfaceLocal = nullptr) const;
     void       zoomCanvasAt(const Vector2D& point, float requestedZoom, bool animate = false);
-    bool       manageCanvasWindow(PHLWINDOW window, bool placeNew);
+    bool       manageCanvasWindow(PHLWINDOW window, bool placeNew, bool mayGoHome = true);
     void       adoptStrayWindows();
     void       ensureCanvasKeyboardFocus(PHLWINDOW window = {});
     void       seedCanvasWindows();
     void       forwardCanvasPointerMotion(uint32_t timeMs = 0);
     bool       forwardCanvasPointerButton(const IPointer::SButtonEvent& event);
     bool       forwardCanvasPointerAxis(const IPointer::SAxisEvent& event);
-    CBox       snapCanvasWindowBox(const CBox& box, PHLMONITOR monitor) const;
+    CBox       freeSpotInView(const PHLWINDOW& window, const Vector2D& size) const;
+    void       settleWindowsOnGrid();
+    void       rememberView();
+    void       noteViewChanged();
     Vector2D   overviewPointToGlobal(const Vector2D& pointLocal) const;
     CBox       draggedWindowBox() const;
     CBox       draggedWindowBoxFor(PHLWINDOW window, const Vector2D& pointLocal, const Vector2D& grabRatio) const;
@@ -334,6 +340,7 @@ class CCanvas : public IOverview {
         float    zoom = 1.F;
     };
     std::optional<SCamera>                             returnCamera;         // before the search, for Escape
+    float                                              openZoom     = 1.F;   // the zoom this canvas opens with
     bool                                               minimapShown = false; // the lens shader was last given a visible minimap
     SP<Hyprutils::Animation::SAnimationPropertyConfig> overviewAnimationConfig;
     Time::steady_tp                                    lastRealtimePreviewFrame = {};

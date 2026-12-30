@@ -124,7 +124,7 @@ bool                          shouldShowPinnedFloatingOverviewWindow(const PHLWI
 void                          unconstrainCanvasWindows();
 void                          syncWorkspaceGeometry(const PHLWORKSPACE& workspace);
 bool                          canvasRehomeWindow(const std::string& args);
-bool                          canvasRehome(const PHLWINDOW& window, const PHLWORKSPACE& workspace);
+bool                          canvasRehome(const PHLWINDOW& window, const PHLWORKSPACE& workspace, bool mayGoHome = true);
 
 // canvas/NativeLayout.cpp
 SCanvasSavedWindow         saveCanvasWindow(PHLWINDOW w);
@@ -185,9 +185,10 @@ void                 canvasReleaseX11Windows();
 void                 canvasPlaceX11Menu(const PHLWINDOW& window);
 
 // canvas/Fill.cpp
-std::string canvasStateJson();
-bool        canvasTogglePin(PHLWINDOW window);
-bool        canvasToggleFill(PHLWINDOW window);
+std::string         canvasStateJson();
+bool                canvasTogglePin(PHLWINDOW window);
+bool                canvasToggleFill(PHLWINDOW window);
+std::optional<CBox> canvasBoxBeforeFill(const PHLWINDOW& window); // only while it fills the screen
 
 // hyprland/Popups.cpp
 std::optional<CBox> canvasPopupConstraint(const PHLWINDOW& window);
@@ -221,3 +222,4 @@ void cancelRestoreStart();
 
 // canvas/Arrows.cpp
 bool canvasNavigate(const std::string& direction);
+bool canvasSend(const std::string& direction);

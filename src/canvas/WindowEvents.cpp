@@ -33,6 +33,8 @@ void CCanvas::onWindowClose(const PHLWINDOW& window) {
         return;
 
     if (window) {
+        Hyprhome::Memory::closed(window);
+        noteCanvasLayoutChanged();
         g_canvasNativeLayout.erase(window->metadata().stableID());
         g_canvasSpatialLayout.erase(window->metadata().stableID());
         if (window->layoutTarget())

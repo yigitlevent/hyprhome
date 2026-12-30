@@ -216,12 +216,18 @@ void CCanvas::endWindowResize() {
         auto       GLOBALBOX   = CBox{overviewPointToGlobal(RESIZEDBOX.pos()), RESIZEDBOX.size() * (1.F / SCALEFACTOR)};
         if (Hyprhome::Config::getCanvasSnapEnabled() && Hyprhome::Config::getCanvasAllowWindowOverflow())
             snapResizedBox(GLOBALBOX, resizeCorner, TARGET);
+        // The other edges too: zoomed out, they can be a fraction off.
+        if (MONITOR && Hyprhome::Config::getCanvasAllowWindowOverflow())
+            GLOBALBOX = snapCanvasWindowBox(GLOBALBOX, MONITOR, TARGET);
 
         TARGET->damageEntire();
         TARGET->rememberFloatingSize(GLOBALBOX.size());
         TARGET->setPositionGlobal(GLOBALBOX);
         TARGET->warpPositionSize();
         TARGET->damageEntire();
+        // The app's next window opens as big.
+        if (Hyprhome::Config::getCanvasRememberLayout())
+            Hyprhome::Memory::setAppSize(WINDOW, GLOBALBOX.size());
     }
 
     resizePointerDown = false;

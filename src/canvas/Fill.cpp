@@ -67,7 +67,7 @@ bool canvasTogglePin(PHLWINDOW window) {
         auto*      canvas = canvasOf(canvasForMonitor(monitorAt(BOX.middle())));
         (void)Config::Actions::pinWindow(Config::Actions::TOGGLE_ACTION_DISABLE, window);
         if (const auto WORLD = canvas ? canvas->canvasScreenToWorld(CBox{BOX.pos(), BOX.size() * canvas->canvasZoom()}) : std::nullopt) {
-            TARGET->setPositionGlobal(CBox{WORLD->pos(), BOX.size()});
+            TARGET->setPositionGlobal(canvas->snapCanvasWindowBox(CBox{WORLD->pos(), BOX.size()}, monitorAt(BOX.middle()), TARGET));
             TARGET->warpPositionSize();
             window->sendWindowSize(true);
         }
@@ -105,6 +105,13 @@ static CBox canvasFillArea(const PHLMONITOR& monitor, const PHLWINDOW& window) {
     }
     const double BORDER = window ? window->presentation().borderSize() : 0;
     return CBox{box.x + BORDER, box.y + BORDER, box.width - 2 * BORDER, box.height - 2 * BORDER};
+}
+
+std::optional<CBox> canvasBoxBeforeFill(const PHLWINDOW& window) {
+    const auto IT = g_canvasFill.find(window.get());
+    if (IT == g_canvasFill.end() || IT->second.window.lock() != window || window->sizeAnimation()->goal().distanceSq(IT->second.filled.size()) >= 1.0)
+        return std::nullopt;
+    return IT->second.before;
 }
 
 bool canvasToggleFill(PHLWINDOW window) {
@@ -146,7 +153,7 @@ bool canvasToggleFill(PHLWINDOW window) {
             }
             // Moved since: its old size, around where it is now.
             if (NOW.size().distanceSq(ENTRY.filled.size()) < 1.0) {
-                apply(CBox{NOW.middle() - ENTRY.before.size() / 2.0, ENTRY.before.size()});
+                apply(canvas->snapCanvasWindowBox(CBox{NOW.middle() - ENTRY.before.size() / 2.0, ENTRY.before.size()}, MONITOR, TARGET));
                 return true;
             }
             // Resized since: it is not filling anything any more; fill again.

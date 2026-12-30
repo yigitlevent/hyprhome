@@ -68,6 +68,7 @@ them there.
 | `SUPER` + arrows | Go to the nearest window that way, also on the next monitor |
 | `SUPER + SHIFT` + arrows | Move the window (on the canvas) or swap it |
 | `ALT + TAB` | Back to the window before; hold `ALT` for the list |
+| not set | Send the window to the next monitor: `hl.plugin.hyprhome.canvas("send left")`, or `right`, `up`, `down` |
 | `SUPER + T` | Fill the screen with the window, and back |
 | `SUPER + O` | Keep the window in place while the canvas moves |
 
@@ -78,6 +79,16 @@ nothing on one.
 **Mouse:** drag empty space to move the canvas, and use the wheel there to zoom.
 `CTRL` + wheel zooms anywhere. Move a window by its title bar, or anywhere in it
 with `SUPER` held (`SUPER` + right button resizes).
+
+**What it remembers**, also after a restart (`remember_layout`):
+
+- Where each monitor was looking, and how far it was zoomed.
+- The place of an app: open it again and it is back there, and you look at it.
+- The size of an app: what you last resized one of its windows to is what the
+  next one gets, opened or moved in. The ones already there stay as they are.
+
+Windows are always on the grid, position and size (`snap_enabled`). A window that
+can't be resized, or that fills the screen (`SUPER + T`), keeps its size.
 
 **While finding:** `Enter` goes to the window, `SHIFT + Enter` brings it to you,
 `Esc` goes back, and `F1` lists every key.

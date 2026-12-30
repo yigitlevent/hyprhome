@@ -149,7 +149,9 @@ bool CCanvas::takeOverNativeDrag() {
     target = WINDOW->layoutTarget();
 
     lastMousePosLocal = getOverviewMousePosLocal(MONITOR);
-    const auto SIZE   = BOX.size();
+    // New here, so it gets the size its app has on the canvas. One that was only
+    // dragged across another screen keeps its own.
+    const auto SIZE = HANDED || !Hyprhome::Config::getCanvasRememberLayout() ? BOX.size() : Hyprhome::Memory::appSize(WINDOW).value_or(BOX.size());
     target->rememberFloatingSize(SIZE);
     target->setPositionGlobal(CBox{overviewPointToGlobal(lastMousePosLocal) - SIZE * RATIO, SIZE});
     target->warpPositionSize();
@@ -296,11 +298,12 @@ void CCanvas::endWindowDrag() {
     auto       box         = CBox{drop->overviewPointToGlobal(DRAGBOX.pos()), DRAGBOX.size() * (1.F / FACTOR)};
     const auto WORKSPACE   = OTHERSCREEN ? DROPMONITOR->m_activeWorkspace : WINDOW->m_workspace;
     if (Hyprhome::Config::getCanvasAllowWindowOverflow())
-        box = drop->snapCanvasWindowBox(box, DROPMONITOR);
+        box = drop->snapCanvasWindowBox(box, DROPMONITOR, TARGET);
     else
         box = clampBoxToWorkspace(box, WORKSPACE, DROPMONITOR, WINDOW->presentation().borderSize());
 
     TARGET->damageEntire();
+    TARGET->rememberFloatingSize(box.size());
     TARGET->setPositionGlobal(box);
     TARGET->warpPositionSize();
     TARGET->damageEntire();

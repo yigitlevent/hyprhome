@@ -17,6 +17,7 @@ bool CCanvas::nudgeWindow(PHLWINDOW window, const Vector2D& direction, bool chec
     const float STEP = std::max(8, Hyprhome::Config::getCanvasGridSize());
     auto        BOX  = TARGET->position();
     BOX.translate(direction * STEP);
+    BOX = snapCanvasWindowBox(BOX, MONITOR, TARGET);
     TARGET->setPositionGlobal(BOX);
     TARGET->warpPositionSize();
     TARGET->damageEntire();

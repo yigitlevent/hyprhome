@@ -205,7 +205,9 @@ void unconstrainCanvasWindows() {
     }
 }
 
-bool CCanvas::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
+// placeNew gives it a place: its old one if it may go home, else a free one in
+// view.
+bool CCanvas::manageCanvasWindow(PHLWINDOW window, bool placeNew, bool mayGoHome) {
 
     window      = getOverviewWindowToShow(window);
     auto TARGET = window ? window->layoutTarget() : nullptr;
@@ -242,10 +244,13 @@ bool CCanvas::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
         TARGET->warpPositionSize();
         return true;
     }
-    if (placeNew && Hyprhome::Config::getCanvasRememberLayout()) {
-        if (const auto HOME = Hyprhome::Memory::claim(window, Time::steadyNow() < g_canvasMemoryRestoreUntil)) {
-            TARGET->rememberFloatingSize(HOME->size());
-            TARGET->setPositionGlobal(*HOME);
+    const auto MONITOR    = pMonitor.lock();
+    const bool AFTERLOGIN = Time::steadyNow() < g_canvasMemoryRestoreUntil;
+    if (placeNew && MONITOR && (mayGoHome || AFTERLOGIN) && Hyprhome::Config::getCanvasRememberLayout()) {
+        if (const auto CLAIMED = Hyprhome::Memory::claim(window, MONITOR->m_name, AFTERLOGIN)) {
+            const auto HOME = snapCanvasWindowBox(*CLAIMED, MONITOR, TARGET);
+            TARGET->rememberFloatingSize(HOME.size());
+            TARGET->setPositionGlobal(HOME);
             TARGET->warpPositionSize();
             TARGET->damageEntire();
             return true;
@@ -256,14 +261,37 @@ bool CCanvas::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
         return true;
     }
 
-    const auto MONITOR = pMonitor.lock();
     if (!MONITOR)
         return false;
 
     auto SIZE = TARGET->lastFloatingSize();
     if (SIZE.x <= 1.F || SIZE.y <= 1.F || SIZE.x > MONITOR->m_size.x * 0.9F || SIZE.y > MONITOR->m_size.y * 0.9F)
         SIZE = MONITOR->m_size * 0.42F;
+    if (Hyprhome::Config::getCanvasRememberLayout())
+        SIZE = Hyprhome::Memory::appSize(window).value_or(SIZE);
+    placeInView(window, SIZE);
+    return true;
+}
 
+void CCanvas::placeInView(const PHLWINDOW& window, const Vector2D& size) {
+    const auto MONITOR = pMonitor.lock();
+    const auto TARGET  = window ? window->layoutTarget() : nullptr;
+    if (!MONITOR || !TARGET)
+        return;
+    // A dialog that is cut short can hide its buttons.
+    const auto SIZE = snapCanvasWindowBox(CBox{{}, size}, MONITOR, TARGET, Hyprhome::Memory::isDialog(window)).size();
+    const auto BOX  = snapCanvasWindowBox(freeSpotInView(window, SIZE), MONITOR);
+    TARGET->rememberFloatingSize(BOX.size());
+    TARGET->setPositionGlobal(BOX);
+    TARGET->warpPositionSize();
+    TARGET->damageEntire();
+}
+
+// The middle of the view, or the nearest place to it that is free.
+CBox CCanvas::freeSpotInView(const PHLWINDOW& window, const Vector2D& SIZE) const {
+    const auto MONITOR = pMonitor.lock();
+    if (!MONITOR)
+        return CBox{{}, SIZE};
     const auto  CENTERPX    = CBox{{}, MONITOR->m_size * MONITOR->m_scale}.middle();
     const auto  WORLDCENTER = overviewPointToGlobal(CENTERPX);
     const float GAP         = sc<float>(Hyprhome::Config::getCanvasPlacementGap());
@@ -304,13 +332,30 @@ bool CCanvas::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
             }
         }
     }
+    return PLACEMENT;
+}
 
-    PLACEMENT = snapCanvasWindowBox(PLACEMENT, MONITOR);
-    TARGET->rememberFloatingSize(PLACEMENT.size());
-    TARGET->setPositionGlobal(PLACEMENT);
-    TARGET->warpPositionSize();
-    TARGET->damageEntire();
-    return true;
+// Everything on the canvas is on the grid. This is for what got off it without
+// the canvas doing it: moved by a script or by the app itself, or to a screen
+// that starts between two grid lines.
+void CCanvas::settleWindowsOnGrid() {
+    const auto MONITOR = pMonitor.lock();
+    if (closing || !MONITOR || g_canvasRestoring || g_canvasHandedDrag || g_pointerGrabOverview || !Hyprhome::Config::getCanvasSnapEnabled() ||
+        !Hyprhome::Config::getCanvasAllowWindowOverflow() || g_layoutManager->dragController()->target())
+        return;
+    for (const auto& window : Desktop::windowState()->windows()) {
+        const auto TARGET = window ? window->layoutTarget() : nullptr;
+        if (!TARGET || getOverviewWindowToShow(window) != window || !shouldShowOverviewWindow(window) || !TARGET->floating() || !g_canvasManagedTargets.contains(TARGET.get()) ||
+            windowIsPinned(window) || isScreensaverWindow(window) || Fullscreen::controller()->isFullscreen(window) || canvasBoxBeforeFill(window))
+            continue;
+        const auto NOW = TARGET->position(), BOX = snapCanvasWindowBox(NOW, MONITOR, TARGET, Hyprhome::Memory::isDialog(window));
+        if (NOW.pos().distanceSq(BOX.pos()) < 0.01 && NOW.size().distanceSq(BOX.size()) < 0.01)
+            continue;
+        TARGET->rememberFloatingSize(BOX.size());
+        TARGET->setPositionGlobal(BOX);
+        TARGET->warpPositionSize();
+        noteCanvasLayoutChanged();
+    }
 }
 
 // A window that something else moved onto this screen (a keybind, a script)
@@ -324,7 +369,7 @@ void CCanvas::adoptStrayWindows() {
         if (!shouldShowOverviewWindow(window) || !window->layoutTarget() || window->m_workspace != MONITOR->m_activeWorkspace || Fullscreen::controller()->isFullscreen(window) ||
             g_canvasNativeLayout.contains(getOverviewWindowToShow(window)->metadata().stableID()))
             continue;
-        manageCanvasWindow(window, true);
+        manageCanvasWindow(window, true, false);
     }
 }
 
@@ -377,7 +422,7 @@ bool CCanvas::placeWindowOnCanvasCell(int x, int y) {
         SIZE = MONITOR->m_size * 0.55F;
 
     const float GRID = sc<float>(Hyprhome::Config::getCanvasGridSize());
-    auto        BOX  = snapCanvasWindowBox(CBox{MONITOR->m_position + Vector2D{sc<float>(x) * GRID, sc<float>(y) * GRID}, SIZE}, MONITOR);
+    auto        BOX  = snapCanvasWindowBox(CBox{MONITOR->m_position + Vector2D{sc<float>(x) * GRID, sc<float>(y) * GRID}, SIZE}, MONITOR, TARGET);
     TARGET->rememberFloatingSize(BOX.size());
     TARGET->setPositionGlobal(BOX);
     TARGET->warpPositionSize();
@@ -403,9 +448,9 @@ void syncWorkspaceGeometry(const PHLWORKSPACE& workspace) {
     }
 }
 
-void CCanvas::noteWindowMovedHere(const PHLWINDOW& window) {
+void CCanvas::noteWindowMovedHere(const PHLWINDOW& window, bool mayGoHome) {
     if (window)
-        manageCanvasWindow(window, true);
+        manageCanvasWindow(window, true, mayGoHome);
     noteCanvasLayoutChanged();
     rebuildPending = true;
     damage();
@@ -425,7 +470,7 @@ bool canvasRehomeWindow(const std::string& args) {
     return IT != WINDOWS.end() && canvasRehome(*IT, State::workspaceState()->query().numbered(Workspace::SWorkspaceNumberedID{sc<uint32_t>(id)}).run());
 }
 
-bool canvasRehome(const PHLWINDOW& window, const PHLWORKSPACE& workspace) {
+bool canvasRehome(const PHLWINDOW& window, const PHLWORKSPACE& workspace, bool mayGoHome) {
     const auto MONITOR = valid(workspace) ? workspace->m_monitor.lock() : nullptr;
     if (!validMapped(window) || !window->layoutTarget() || !MONITOR || windowIsPinned(window) || window->grouping().group() || Fullscreen::controller()->isFullscreen(window))
         return false;
@@ -445,7 +490,7 @@ bool canvasRehome(const PHLWINDOW& window, const PHLWORKSPACE& workspace) {
         return false;
     for (const auto& overview : canvases()) {
         if (auto* canvas = canvasOf(overview); canvas && !canvas->isClosing())
-            canvas->noteWindowMovedHere(overview == canvasForMonitor(MONITOR) ? window : nullptr);
+            canvas->noteWindowMovedHere(overview == canvasForMonitor(MONITOR) ? window : nullptr, mayGoHome);
     }
     return true;
 }

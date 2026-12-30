@@ -189,6 +189,36 @@ static bool crossTo(const PHLMONITOR& target, const CBox& from, const std::strin
     return true;
 }
 
+// Sends the window in use to the next screen that way, for good. On a canvas it
+// lands in view, at its own size; on a normal screen it is tiled. Fails where no
+// canvas is involved: the key then does Hyprland's own move.
+bool canvasSend(const std::string& direction) {
+    const auto MONITOR = Desktop::focusState()->monitor();
+    if (!MONITOR || canvases().empty())
+        return false;
+    const auto TARGET = screenBeside(MONITOR, direction);
+    auto*      from   = canvasOf(canvasForMonitor(MONITOR));
+    auto*      to     = TARGET ? canvasOf(canvasForMonitor(TARGET)) : nullptr;
+    if ((from && from->isClosing()) || (to && to->isClosing()) || (!from && !to))
+        return false;
+    const auto WINDOW = getOverviewWindowToShow(Desktop::focusState()->window());
+    if (!TARGET || !validMapped(WINDOW) || !WINDOW->layoutTarget() || WINDOW->m_monitor != MONITOR || (from && !from->shouldShowOverviewWindow(WINDOW)))
+        return true; // nothing to send, or nowhere
+
+    (from ? from : to)->checkpointCanvas();
+    const auto SIZE = canvasBoxBeforeFill(WINDOW).value_or(WINDOW->layoutTarget()->position()).size();
+    if (!canvasRehome(WINDOW, TARGET->m_activeWorkspace, false))
+        return true;
+    Desktop::focusState()->rawMonitorFocus(TARGET);
+    if (to) {
+        if (from)
+            to->placeInView(WINDOW, SIZE);
+        to->followCanvasWindow(WINDOW, true);
+    } else
+        Desktop::focusState()->fullWindowFocus(WINDOW, Desktop::FOCUS_REASON_KEYBIND);
+    return true;
+}
+
 // Fails where no canvas is involved: the key then does Hyprland's own focus
 // move.
 bool canvasNavigate(const std::string& direction) {

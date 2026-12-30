@@ -58,7 +58,7 @@ hl.config({
       },
 
       canvas = {
-        initial_zoom = 0.72,
+        initial_zoom = 0.72, -- the first time; then it remembers
         min_zoom = 0.05,
         max_zoom = 1.0, -- 1.0: never larger than the real size
         zoom_step = 0.12,
@@ -77,7 +77,7 @@ hl.config({
         arrange_size_similarity = 0.12,
         arrange_resize_limit = 0.15,
         grid_enabled = true,
-        grid_size = 30, -- moved and resized windows snap to it
+        grid_size = 30, -- windows are always on it
         grid_width = 1,
         grid_opacity = 0.05,
         grid_style = 1, -- 0 lines, 1 dots
@@ -91,7 +91,7 @@ hl.config({
         float_on_drag = true,
         allow_window_overflow = true,
         snap_enabled = true, -- to the grid
-        remember_layout = true, -- windows keep their spots across restarts
+        remember_layout = true, -- the view, and the spots and sizes of windows
       },
 
       -- Finding a window.

@@ -68,13 +68,13 @@ namespace {
                 .name = "canvas",
                 .argPattern =
                     std::regex{
-                        R"(^((toggle|on|open|enable|off|close|disable)([ \t]+(all|[^ \t"\\]+))?|(place|viewport)[ \t]+-?[0-9]+[ \t]+-?[0-9]+|rehome[ \t]+0x[0-9a-f]+[ \t]+[1-9][0-9]*|tile[ \t]+[0-9a-frdx(). -]+|trade[ \t]+0x[0-9a-f]+[ \t]+0x[0-9a-f]+|refresh|arrange|scatter|land|back|frame|undo|redo|fit|summon|tune|fill|pin|noop|search([ \t]+[^"\\]+)?|zoom[ \t]+(in|out)|(pan|nudge)[ \t]+(left|right|up|down)|native|maximize|fullscreen|restore|switch[ \t]+(next|prev))$)"},
+                        R"(^((toggle|on|open|enable|off|close|disable)([ \t]+(all|[^ \t"\\]+))?|(place|viewport)[ \t]+-?[0-9]+[ \t]+-?[0-9]+|rehome[ \t]+0x[0-9a-f]+[ \t]+[1-9][0-9]*|tile[ \t]+[0-9a-frdx(). -]+|trade[ \t]+0x[0-9a-f]+[ \t]+0x[0-9a-f]+|refresh|arrange|scatter|land|back|frame|undo|redo|fit|summon|tune|fill|pin|noop|search([ \t]+[^"\\]+)?|zoom[ \t]+(in|out)|(pan|nudge|send)[ \t]+(left|right|up|down)|native|maximize|fullscreen|restore|switch[ \t]+(next|prev))$)"},
                 .typeArgError    = "expected a string argument",
-                .invalidArgError = "expected: toggle|open|close [monitor|all] | search [text] | tune | fill | pin | noop | fit | summon | zoom in|out | pan/nudge "
+                .invalidArgError = "expected: toggle|open|close [monitor|all] | search [text] | tune | fill | pin | noop | fit | summon | zoom in|out | pan/nudge/send "
                                    "left|right|up|down | undo | redo | arrange | "
                                    "scatter | land | back | frame | place <column> <row> | viewport <x> <y>| rehome "
                                    "<address> <workspace> | tile <splits> | trade <address> <address> | refresh | native | maximize | fullscreen | restore | switch next|prev",
-                .luaFunction = [](lua_State* L) { return dispatcherFactoryLua(L, "canvas"); },
+                .luaFunction     = [](lua_State* L) { return dispatcherFactoryLua(L, "canvas"); },
             },
         };
 

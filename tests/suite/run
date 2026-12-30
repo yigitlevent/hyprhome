@@ -18,7 +18,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = f"{ROOT}/.build/test"
-TESTS = ["layout", "move", "drag", "beside", "input", "close", "fullscreen", "search", "keys", "typing", "arrows", "empty", "focus", "x11", "restore", "hold", "login", "install",
+TESTS = ["layout", "move", "drag", "beside", "input", "close", "fullscreen", "search", "keys", "typing", "arrows", "memory", "empty", "focus", "x11", "restore", "hold", "login", "install",
          "random_use 1", "random_use 2", "slow_apps itself none", "slow_apps itself main",
          "slow_apps itself all", "slow_apps asked none", "slow_apps asked all"]
 LONGEST = 420

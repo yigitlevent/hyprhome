@@ -106,8 +106,13 @@ void CCanvas::endScrollingPan() {
     scrollingPanLastMouseLocal = Vector2D{};
 }
 
+// Where the camera is heading, or will return to after a search.
 Vector2D CCanvas::restingCameraOffset() const {
-    return viewOffset ? viewOffset->goal() : Vector2D{};
+    return returnCamera ? returnCamera->offset : viewOffset ? viewOffset->goal() : Vector2D{};
+}
+
+float CCanvas::restingZoom() const {
+    return returnCamera ? returnCamera->zoom : scale ? scale->goal() : 1.F;
 }
 
 void CCanvas::warpCameraOffset(const Vector2D& offset) {

@@ -2,8 +2,9 @@
 
 // One canvas, for one screen: opening, closing and what it keeps between the two.
 
-CCanvas*                                         g_pointerGrabOverview = nullptr;
-static std::unordered_map<std::string, Vector2D> g_canvasCameraBookmarks;
+CCanvas* g_pointerGrabOverview = nullptr;
+// Where each screen last looked, also after its canvas closes.
+static Hyprhome::Memory::Cameras g_canvasViews;
 // The first canvas of a compositor session restores remembered homes for a
 // short while, so apps started at login find their places as they appear.
 static bool             g_canvasMemoryStarted = false;
@@ -54,10 +55,8 @@ CCanvas::~CCanvas() {
     restoreForcedWindowVisibility();
     restoreForcedLayerVisibility();
     images.clear(); // otherwise we get a vram leak
-    // Where the camera was heading: a canvas can close mid-glide (a window going
-    // fullscreen right after landing on it).
-    if (MONITOR)
-        g_canvasCameraBookmarks[MONITOR->m_name] = viewOffset->goal();
+    // A canvas that steps aside for a fullscreen window goes without close().
+    rememberView();
     endNavigatorSessionIfIdle();
     if (canvases().empty()) {
         if (!g_overviewMonitorTeardown)
@@ -122,19 +121,29 @@ CCanvas::CCanvas(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) : st
     Animation::mgr()->createAnimation(0.F, transitionProgress, overviewAnimationConfig, AVARDAMAGE_NONE);
     Animation::mgr()->createAnimation({}, viewOffset, overviewAnimationConfig, AVARDAMAGE_NONE);
 
-    if (pMonitor && g_canvasCameraBookmarks.contains(pMonitor->m_name))
-        viewOffset->setValueAndWarp(g_canvasCameraBookmarks.at(pMonitor->m_name));
-    else if (pMonitor && Hyprhome::Config::getCanvasRememberLayout()) {
-        if (const auto CAMERA = Hyprhome::Memory::camera(pMonitor->m_name))
-            viewOffset->setValueAndWarp(*CAMERA);
-    }
+    // It looks where it did last time, as close.
+    std::optional<Hyprhome::Memory::SCamera> view;
+    if (PMONITOR && g_canvasViews.contains(PMONITOR->m_name))
+        view = g_canvasViews.at(PMONITOR->m_name);
+    else if (PMONITOR && Hyprhome::Config::getCanvasRememberLayout())
+        view = Hyprhome::Memory::camera(PMONITOR->m_name);
+    if (view)
+        viewOffset->setValueAndWarp(view->offset);
+    openZoom = view && view->zoom > 0 ? std::clamp(sc<float>(view->zoom), Hyprhome::Config::getCanvasMinZoom(), Hyprhome::Config::getCanvasMaxZoom()) :
+                                        Hyprhome::Config::getCanvasInitialZoom();
 
-    scale->setUpdateCallback([this](auto) { damage(); });
+    scale->setUpdateCallback([this](auto) {
+        damage();
+        noteViewChanged();
+    });
     transitionProgress->setUpdateCallback([this](auto) { damage(); });
-    viewOffset->setUpdateCallback([this](auto) { damage(); });
+    viewOffset->setUpdateCallback([this](auto) {
+        damage();
+        noteViewChanged();
+    });
 
     if (!swipe) {
-        *scale              = Hyprhome::Config::getCanvasInitialZoom();
+        *scale              = openZoom;
         *transitionProgress = 1.F;
     }
 
@@ -255,6 +264,7 @@ void CCanvas::close() {
         return;
     }
 
+    rememberView();
     closeApplied = true;
 
     const bool ACTIVATESELECTION = focusedCanvas().get() == this;
@@ -328,8 +338,10 @@ void CCanvas::reopen() {
     closeApplied = false;
     setClosing(false);
     emitFullscreenVisibilityState(Desktop::focusState()->window(), true);
-    *scale              = Hyprhome::Config::getCanvasInitialZoom();
+    *scale              = openZoom;
     *transitionProgress = 1.F;
+    if (const auto MONITOR = pMonitor.lock(); MONITOR && g_canvasViews.contains(MONITOR->m_name))
+        *viewOffset = g_canvasViews.at(MONITOR->m_name).offset;
     damage();
 }
 
@@ -350,6 +362,7 @@ void CCanvas::onPreRender() {
     if (rebuildPending) {
         rebuildPending = false;
         adoptStrayWindows();
+        settleWindowsOnGrid();
         markBlurDirty();
         redrawAll();
         syncSelectionToViewport();
@@ -403,7 +416,7 @@ void CCanvas::resetSwipe() {
         return;
     }
 
-    (*scale)            = Hyprhome::Config::getCanvasInitialZoom();
+    (*scale)            = openZoom;
     *transitionProgress = 1.F;
     m_isSwiping         = false;
 }
@@ -411,12 +424,13 @@ void CCanvas::resetSwipe() {
 void CCanvas::onSwipeUpdate(double delta) {
     const int DISTANCE = Hyprhome::Config::getGestureDistance();
 
+    if (closing && !m_isSwiping)
+        rememberView();
     m_isSwiping = true;
 
     const float PERC = closing ? 1.0 - std::clamp(delta / sc<double>(DISTANCE), 0.0, 1.0) : std::clamp(delta / sc<double>(DISTANCE), 0.0, 1.0);
 
-    const float TARGET = Hyprhome::Config::getCanvasInitialZoom();
-    scale->setValueAndWarp(hyprlerp(1.F, TARGET, PERC));
+    scale->setValueAndWarp(hyprlerp(1.F, openZoom, PERC));
     transitionProgress->setValueAndWarp(PERC);
 }
 
@@ -426,9 +440,25 @@ void CCanvas::onSwipeEnd() {
         return;
     }
 
-    (*scale)            = Hyprhome::Config::getCanvasInitialZoom();
+    (*scale)            = openZoom;
     *transitionProgress = 1.F;
     m_isSwiping         = false;
+}
+
+// Called before a canvas closes, which moves the camera back to the desktop.
+void CCanvas::rememberView() {
+    const auto MONITOR = pMonitor.lock();
+    if (!MONITOR || closeApplied || m_isSwiping)
+        return;
+    openZoom                       = restingZoom();
+    g_canvasViews[MONITOR->m_name] = {.offset = restingCameraOffset(), .zoom = openZoom};
+    if (Hyprhome::Config::getCanvasRememberLayout())
+        Hyprhome::Memory::saveCameras(g_canvasViews);
+}
+
+void CCanvas::noteViewChanged() {
+    if (!closing && !m_isSwiping)
+        noteCanvasLayoutChanged();
 }
 
 static int saveCanvasMemory(void*) {
@@ -441,17 +471,18 @@ static int saveCanvasMemory(void*) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
         if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || !WINDOW->layoutTarget() || !WINDOW->layoutTarget()->floating() || !visited.emplace(WINDOW.get()).second)
             continue;
-        placements.push_back({.window = WINDOW, .box = WINDOW->layoutTarget()->position()});
+        const auto MONITOR = WINDOW->m_monitor.lock();
+        placements.push_back({.window = WINDOW, .box = canvasBoxBeforeFill(WINDOW).value_or(WINDOW->layoutTarget()->position()), .monitor = MONITOR ? MONITOR->m_name : ""});
     }
 
     // Cameras are remembered where they are heading, not mid-flight.
-    std::unordered_map<std::string, Vector2D> cameras;
+    Hyprhome::Memory::Cameras cameras;
     for (const auto& overview : canvases()) {
         const auto* canvas  = canvasOf(overview);
         const auto  MONITOR = overview ? overview->pMonitor.lock() : PHLMONITOR{};
-        if (!canvas || !MONITOR || canvas->isClosing())
+        if (!canvas || !MONITOR || canvas->isClosing() || canvas->m_isSwiping)
             continue;
-        cameras[MONITOR->m_name] = canvas->restingCameraOffset();
+        cameras[MONITOR->m_name] = {.offset = canvas->restingCameraOffset(), .zoom = canvas->restingZoom()};
     }
     Hyprhome::Memory::save(placements, cameras);
     return 0;

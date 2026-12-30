@@ -197,9 +197,11 @@ static SDispatchResult onCanvasDispatcher(std::string arg) {
         return {};
     }
     if (arg == "fill")
-        return onCanvas() && canvasToggleFill(Desktop::focusState()->window()) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
+        return onCanvas() && canvasToggleFill(Desktop::focusState()->window()) ? SDispatchResult{} :
+                                                                                 SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
     if (arg == "pin")
-        return onCanvas() && canvasTogglePin(Desktop::focusState()->window()) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
+        return onCanvas() && canvasTogglePin(Desktop::focusState()->window()) ? SDispatchResult{} :
+                                                                                SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
     // For keys that have nothing to do on the canvas (tiling): succeeds, so
     // canvas_or() bindings skip their fallback, only on a canvas.
     if (arg == "noop")
@@ -208,6 +210,8 @@ static SDispatchResult onCanvasDispatcher(std::string arg) {
         return canvasTile(arg.substr(5)) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "tile: these windows can't be split that way"};
     if (arg.starts_with("trade "))
         return canvasTrade(arg.substr(6)) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "trade: <window address> <window address>"};
+    if (arg.starts_with("send "))
+        return canvasSend(arg.substr(5)) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "No canvas here or that way"};
     if (arg.starts_with("rehome "))
         return canvasRehomeWindow(arg.substr(7)) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "rehome: <window address> <workspace number>"};
     if (!CANVAS)

@@ -208,7 +208,7 @@ void CCanvas::summonWindow(PHLWINDOW window) {
     auto           BOX    = TARGET->position();
     BOX.x                 = CENTER.x - BOX.width * 0.5;
     BOX.y                 = CENTER.y - BOX.height * 0.5;
-    BOX                   = snapCanvasWindowBox(BOX, MONITOR);
+    BOX                   = snapCanvasWindowBox(BOX, MONITOR, TARGET);
     TARGET->rememberFloatingSize(BOX.size());
     TARGET->setPositionGlobal(BOX);
     TARGET->damageEntire();
