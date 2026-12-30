@@ -71,6 +71,13 @@ class Desk:
     def _start(self, config):
         base = {k: v for k, v in os.environ.items()
                 if k not in ("DISPLAY", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")}
+        # Everything of this desktop, its home folder included, is in self.dir. That
+        # goes for KWin too: it saves its screens, and would replace your own there.
+        self.config = f"{self.dir}/config/hypr"
+        base.update(HOME=f"{self.dir}/home", XDG_CONFIG_HOME=f"{self.dir}/config", XDG_DATA_HOME=f"{self.dir}/data",
+                    XDG_STATE_HOME=f"{self.dir}/state", XDG_CACHE_HOME=f"{self.dir}/cache")
+        for folder in (base["HOME"], self.config):
+            os.makedirs(folder, exist_ok=True)
         sock = f"canvas-test-{self.name}"
         self.kwin = subprocess.Popen(
             ["dbus-run-session", "kwin_wayland", "--virtual", "--no-lockscreen",
@@ -79,12 +86,7 @@ class Desk:
         wait(lambda: os.path.exists(f"{RUNTIME}/{sock}"), 15)
         time.sleep(1)
 
-        # Everything of this desktop, its home folder included, is in self.dir.
-        self.config = f"{self.dir}/config/hypr"
-        env = dict(base, WAYLAND_DISPLAY=sock, HOME=f"{self.dir}/home", XDG_STATE_HOME=f"{self.dir}/state",
-                   XDG_CONFIG_HOME=f"{self.dir}/config", XDG_DATA_HOME=f"{self.dir}/data")
-        for folder in (env["HOME"], self.config):
-            os.makedirs(folder, exist_ok=True)
+        env = dict(base, WAYLAND_DISPLAY=sock)
         lines = [CONFIG]
         if self.plugin:
             lines += [f'hl.plugin.load("{PLUGIN}")', f'dofile("{ROOT}/examples/hyprhome.lua")']
