@@ -1,289 +1,171 @@
-# Phantomat (fork)
+# hyprhome
 
-> This is a fork of [kaolti/phantomat](https://github.com/kaolti/phantomat),
-> brought to Hyprland 0.57.2. Most of this README is the original's.
+A zoomable canvas for every monitor in [Hyprland](https://hypr.land), and your
+windows back in their places after login.
 
-## What differs from the original
-
-- **Builds on Hyprland 0.57.2**, using the port by phamnv and additions by
-  stierrrrr-boop ([their branch](https://github.com/stierrrrr-boop/phantomat/tree/hyprland-0.57)),
-  including touchscreen panning and a `scatter` action.
-- **A canvas can cover one screen.** It takes only that screen's windows and
-  leaves the other screens alone.
-- **Crash fixed** when closing a canvas (the same canvas could be freed twice).
-- **Closing a canvas restores tiling**, including which side each window was on.
-- **Picking a window no longer zooms into it** when `canvas.persistent` is off.
-  It is selected and raised, and you stay zoomed out.
-- **Dragging between screens with separate cameras** uses the camera of the
-  screen you drop on.
-- Firefox-style windows repaint at full rate (the fix from upstream issue 21),
-  and `min_zoom = 0.05` no longer reports a config error.
-
-To get the per-screen setup, add this to `~/.config/hypr/spatialoverview.lua`:
-
-```lua
-hl.config({ plugin = { spatialoverview = {
-  canvas = { persistent = false, linked_screens = false },
-  distortion = { enabled = false }, -- optional: no curved lens
-} } })
-
-hl.unbind("SUPER + CTRL + G")
-hl.bind("SUPER + CTRL + G", function() hl.plugin.spatialoverview.overview("toggle") end)
-hl.bind("SUPER + CTRL + SHIFT + G", function() hl.plugin.spatialoverview.overview("toggle all") end)
-```
-
-**Known limits**
-
-- Tested on one machine, and with nested test sessions.
-- A window cannot be dragged from a single-screen canvas to another screen.
-- With Hyprland 0.57, `scripts/install.sh` cannot swap a new build into a
-  running session, because its unload helper is not ported yet. Log out and
-  back in instead.
-- The original's nested tests have not been run against these changes.
-
----
-
-A zoomable, infinite-canvas window manager for Hyprland. Every window lives
-on one endless plane instead of in workspaces. Press a key and the view pulls
-back through a curved lens so you can see everything at once, then type a few
-letters and fly straight to the window you want.
-
-The name comes from Stanisław Lem's *Summa Technologiae*, where a phantomat
-is a machine that builds a whole world around the person inside it.
-
-<!-- Demo video: drag the recording into this spot in GitHub's editor. -->
-
-Made on [Omarchy](https://omarchy.org) with Hyprland 0.56. Built on
-[hyprland-scroll-overview](https://github.com/yayuuu/hyprland-scroll-overview)
-by yayuuu (see [Credits](#credits)).
+![The canvas on one monitor, with windows spread out on it](docs/images/canvas.png)
 
 ## What it does
 
-- **One canvas for everything.** Windows float freely on a single 2D plane
-  instead of in workspaces. Pan, zoom and place windows anywhere.
-- **Your screens are one desk.** Side by side on the canvas as they stand on
-  your desk, moving together: a window can sit across the seam, and dragging
-  it from one screen to the other is one continuous move.
-- **Type to find.** `SUPER + CTRL + G` zooms out with a search bar already
-  listening. Type part of a title or app name and the camera glides to the
-  best match; `Enter` lands on it at full size, `Esc` takes you back.
-- **Keyboard first.** Jump to the nearest window in any direction, nudge
-  windows around, bring a window to where you are, frame one or fit them all,
-  tidy everything up by app, undo and redo.
-- **Recent windows.** `ALT + TAB` flips between windows most recently used
-  first; hold `ALT` to see the list.
-- **Fill or go fullscreen.** `SUPER + T` makes a window fill its screen and puts
-  it back. Fullscreen (`SUPER + F`, a video, a game) takes over just the screen
-  the window is on; the other screens keep the canvas.
-- **All your apps.** Wayland and X11 apps alike, games under Wine and Proton
-  included: menus, drags, fullscreen and full frame rate work as on a normal
-  desktop.
-- **It remembers.** Windows return to their spots after a restart.
-- **Tune it live.** `CTRL + ,` in the zoomed-out view opens a tuner for the
-  lens, blur, grid, parallax, HUD size, type, colors and more, and you see
-  each change as you make it.
-- **Looks the part.** A barrel lens with optional edge blur, vignette and
-  color fringe, a parallax wallpaper, a dotted grid, a minimap and a
-  monospace HUD in the accent color of your choice.
+**The canvas.** Press a key and the monitor you are on zooms out to an endless
+canvas. Its windows float there at any size; pan, zoom and put them where you
+like. Press the key again and they are back in their normal tiled places.
+
+- Every monitor has its own canvas. Use it on one and keep tiling on the others.
+- Windows can be dragged from one canvas to another, and to monitors without one.
+- Apps stay usable while zoomed out: click, scroll and type as always.
+- Find a window by typing part of its title or app name.
+- Tidy everything up with one key, and undo it.
+
+**The login restore** (optional). After login your windows open again, each on
+its monitor and in its exact place in the layout. A slow app's place stays empty
+until it is there, so nothing gets moved around.
+
+![Finding a window by typing](docs/images/search.png)
 
 ## Install
 
-You need Hyprland 0.56 or newer with its Lua config (`~/.config/hypr/hyprland.lua`,
-which Omarchy uses), GCC 15 or newer, and Hyprland's development files. On
-Arch or Omarchy:
+You need Hyprland 0.57 with its Lua config (`~/.config/hypr/hyprland.lua`), and
+GCC 15 or newer. On Arch:
 
 ```sh
-sudo pacman -S --needed base-devel git hyprland hyprgraphics pango lua
-git clone https://github.com/yigitlevent/phantomat.git
-cd phantomat
-scripts/install.sh
+sudo pacman -S --needed base-devel git hyprland hyprgraphics pango lua python wayland-protocols
+git clone https://github.com/yigitlevent/hyprhome.git
+cd hyprhome
+./install.sh
 ```
 
-The installer builds the plugin, puts it in `~/.local/share/spatial-overview/`,
-copies the default settings to `~/.config/hypr/spatialoverview.lua` (it never
-overwrites yours), adds two marked lines to your `hyprland.lua` (after making a
-backup), and loads it right away. Then press `SUPER + CTRL + G`.
+It asks whether you want the login restore, builds everything, and starts it.
+Your own settings are never overwritten, and everything it changes is copied to
+`~/.local/share/hyprhome-backups` first.
 
-Phantomat used to be called Spatial Overview, and inside it still is: the
-settings file, the `hl.plugin.spatialoverview` actions and the
-`hyprctl spatialoverview` command keep that name, so configs from before the
-rename keep working.
+| Command | What it does |
+| --- | --- |
+| `git pull && ./install.sh` | Update. **Also needed after every Hyprland update.** |
+| `./install.sh --go-back` | Undo the last install or update |
+| `./install.sh --uninstall` | Remove hyprhome, keep your settings |
+| `./install.sh --purge` | Remove everything, settings and backups too |
 
-**After a Hyprland update**, the plugin has to be rebuilt for the new version.
-Hyprland shows a notification when that is the case; run the installer again:
+An update starts with your next login; until then the version you have keeps
+running. Going back works from a text console as well (`Ctrl + Alt + F3`), should
+Hyprland not start: `~/.local/share/hyprhome/install.sh --go-back`.
 
-```sh
-cd phantomat && git pull && scripts/install.sh
-```
-
-Updating never touches your `~/.config/hypr/spatialoverview.lua`, so keys added
-in a new version are not in it yet: compare it with
-[examples/spatialoverview.lua](examples/spatialoverview.lua) and copy what you
-want (or move yours aside and run the installer for a fresh one).
-
-**To uninstall**, run `scripts/uninstall.sh`. Windows go back to your normal
-layout, the lines come out of `hyprland.lua`, and the plugin is deleted. Your
-settings stay, in case you come back; `scripts/uninstall.sh --purge` deletes
-them too.
+**Coming from Phantomat?** The installer takes it out, brings your settings along
+and keeps a backup. Keys you changed yourself have to be set again.
 
 ## Keys
 
-### Anywhere
+`SUPER` is the Windows key. All keys are in `~/.config/hypr/hyprhome.lua`; change
+them there.
 
-| Keys | Action |
+| Keys | What they do |
 | --- | --- |
-| `SUPER + CTRL + G` | Zoom out to the canvas (and back). |
-| `ALT + TAB`, `ALT + SHIFT + TAB` | Recent windows. A tap flips to the previous one; hold `ALT` for the list, release to go. |
-| `SUPER` + arrows | Focus the nearest window in that direction; the camera follows. |
-| `SUPER + SHIFT` + arrows | Nudge the focused window one grid step; hold to keep moving. |
-| `SUPER + T`, `SUPER + ALT + F` | Make the focused window fill its screen, with the usual gaps; again puts it back. |
-| `SUPER + F`, or an app going fullscreen | Fullscreen on the screen the window is on; the other screens keep the canvas. `SUPER + CTRL + G` takes the screen back, going back to the window makes it fullscreen again. |
-| `SUPER + O` | Pin the window to the screen: it stays put while the canvas moves; again puts it back on the canvas. |
-| `SUPER + 1` … `0`, `SUPER + TAB` and the other workspace keys | Nothing, on the canvas (with `canvas.places`, experimental: places on the canvas). |
-| `SUPER + J`, `P`, `L`, `Home`, `G`, `SHIFT + ALT + SUPER` + arrows | Tiling and grouping keys: nothing, on the canvas (every window floats). |
-| Middle-drag | Pan the canvas. |
-| `CTRL` + wheel, pinch | Zoom. |
-| `SUPER` + left-drag, right-drag | Move, resize a window. |
+| `SUPER + CTRL + G` | Canvas on this monitor, and back |
+| `SUPER + CTRL + SHIFT + G` | Canvas on every monitor |
+| `SUPER + CTRL + F` | Find a window |
+| `SUPER + CTRL + A` | Tidy the canvas up |
+| `SUPER + CTRL + Z` | Undo |
+| `SUPER` + arrows | Go to the nearest window that way, also on the next monitor |
+| `SUPER + SHIFT` + arrows | Move the window (on the canvas) or swap it |
+| `ALT + TAB` | Back to the window before; hold `ALT` for the list |
+| `SUPER + T` | Fill the screen with the window, and back |
+| `SUPER + O` | Keep the window in place while the canvas moves |
 
-### In the zoomed-out canvas
+**These replace what the same keys did before.** The tiling, group and workspace
+keys (`SUPER + J`, `P`, `G`, `1` to `0`) work as usual without a canvas and do
+nothing on one.
 
-| Keys | Action |
-| --- | --- |
-| type | Search window titles and app names. Every word must appear as typed, letters together (`fas` finds `fastfetch`); case and accents are ignored. The camera and focus follow the best match. |
-| `↑` `↓`, `Tab` `SHIFT + Tab` | Move through the results. With no search, `Tab` walks recent windows. |
-| `CTRL + 1` … `CTRL + 9` | Go straight to that result. |
-| `Enter` | Go to the selected window at full size. |
-| `SHIFT + Enter` | Bring the selected window to where you are, then go there. |
-| `Esc` | Clear the search, then go back to where you started. |
-| `←` `→` `↑` `↓` | Select the nearest window in that direction. |
-| `SHIFT` + arrows | Nudge the selected window. |
-| `CTRL` + arrows | Pan. |
-| `CTRL + =`, `CTRL + -` | Zoom in, out. |
-| `CTRL + 0` | Fit every window (every match while searching). |
-| `CTRL + F` | Frame the selected window. |
-| `CTRL + A` | Tidy all windows up on the grid, by app. |
-| `CTRL + Z`, `CTRL + SHIFT + Z` | Undo, redo moves and tidying. |
-| `CTRL + ,` | Tune the look. |
-| `F1` | Every key, on screen. |
+**Mouse:** drag empty space to move the canvas, and use the wheel there to zoom.
+`CTRL` + wheel zooms anywhere, and dragging with the middle button always moves
+the canvas. Move a window by its title bar, or anywhere in it with `SUPER` held
+(`SUPER` + right button resizes).
 
-With the mouse: click a window to go to it, drag a window to move it, drag the
-empty canvas to pan, scroll to zoom, click the minimap to jump.
+**While finding:** `Enter` goes to the window, `SHIFT + Enter` brings it to you,
+`Esc` goes back, and `F1` lists every key.
 
-## Tuning
+## Settings
 
-`CTRL + ,` in the zoomed-out canvas turns the search bar into a list of
-settings. Type to filter (`blur`, `grid dot`, `accent`), `↑` `↓` to pick, `←`
-`→` to adjust while you watch (`SHIFT` for fine steps, `CTRL` for big ones),
-`Delete` to undo a change, `Esc` when done. The footer explains the selected
-setting.
+Everything is in `~/.config/hypr/hyprhome.lua`, with comments. Hyprland uses it as
+soon as you save it.
 
-Changes are saved as you make them to `~/.config/hypr/spatialoverview-tuning.lua`,
-which is applied after `spatialoverview.lua`, so a tuned value wins until you
-delete its line there.
+You can also change the look while you watch: press `CTRL + ,` while finding,
+pick a setting with `↑` `↓` and change it with `←` `→`. Those changes are kept in
+`hyprhome-tuning.lua` next to it.
 
-Everything can also be set in `~/.config/hypr/spatialoverview.lua` (then
-`hyprctl reload`). The main settings, all under `plugin.spatialoverview`:
+### Login restore
 
-| Setting | Effect |
-| --- | --- |
-| `canvas.desktop_mode` | Enable the shared infinite-window desktop |
-| `canvas.linked_screens` | Screens show adjacent parts of the canvas and move together (default); off: each screen is its own camera |
-| `canvas.places` | Experimental, off by default: the workspace keys go to places on the canvas and take windows there |
-| `canvas.initial_zoom` | Camera zoom when desktop mode opens |
-| `canvas.min_zoom` / `max_zoom` | Continuous camera zoom limits |
-| `canvas.zoom_step` | Ctrl-wheel zoom strength |
-| `canvas.space_pan` | Optional Space + left-drag panning; disabled by default so Space always reaches applications |
-| `canvas.direct_input` | Forward input into transformed Wayland windows |
-| `canvas.hover_focus` | Activate a transformed window when the pointer enters it |
-| `canvas.persistent` | Keep the canvas renderer active at 100% zoom instead of returning to workspace rendering |
-| `canvas.minimap_*` | Configure the undistorted navigation-mode minimap size, margin, and opacity |
-| `canvas.arrange_context_grouping` | Prefer shared local title/app context before falling back to app categories |
-| `canvas.arrange_size_similarity` | Relative threshold for treating window sizes as equivalent |
-| `canvas.arrange_resize_limit` | Maximum relative resize applied to any window by smart arrangement |
-| `canvas.auto_float` | Detach existing and new app windows from tiling |
-| `canvas.auto_place` | Place newly managed windows near the active camera |
-| `canvas.placement_gap` | Collision gap used by automatic placement |
-| `input.pan_sensitivity` | Middle-drag camera sensitivity (and optional Space-drag sensitivity) |
-| `input.drag_threshold` | Pixels before a click becomes a drag |
-| `animation.enabled` | Enables overview camera animation |
-| `animation.speed` | Camera animation speed |
-| `animation.bezier` | Name of the Hyprland curve used for camera motion |
-| `distortion.enabled` | The curved lens at all |
-| `distortion.strength` | Signed lens curvature; `0` is flat |
-| `distortion.shader_path` | A lens shader of your own; empty uses the one built into the plugin |
-| `distortion.edge_scale` | Overscan that keeps curved corners filled |
-| `distortion.feather` | Width of the soft screen-edge fade |
-| `distortion.transition_power` | When the lens eases in during the zoom animation (1 follows the zoom) |
-| `canvas.grid_*` | Shared snap/render spacing, width, opacity, line/dot style, and dot diameter |
-| `canvas.background_dim` | Dark overlay behind the grid and windows in navigation mode |
-| `canvas.snap_enabled` / `snap_size` | Snap free window placement to the canvas grid, and its step in pixels |
-| `canvas.remember_layout` | Remember window positions and cameras across restarts and reopenings |
-| `navigator.enabled` | Type-to-search palette in the zoomed-out canvas |
-| `navigator.labels` | Window titles on the map |
-| `navigator.dim_unmatched` | How far windows that do not match the search recede |
-| `navigator.pointer` | Click lands, drag moves or pans, wheel zooms; off sends clicks and scrolling over a window to its app, and over empty space drags the canvas or zooms |
-| `navigator.accent` | HUD accent for the selected row, caret, key names and outlines: `#rrggbb`, a preset name (`orange`, `amber`, `yellow`, `lime`, `green`, `mint`, `teal`, `cyan`, `sky`, `blue`, `indigo`, `violet`, `purple`, `magenta`, `pink`, `red`, `white`), or `auto` to follow the active border |
-| `navigator.mono_font` | The HUD's typeface (monospace, set in uppercase) |
-| `wallpaper` / `blur` / `blur_strength` | Sharp-at-rest canvas backdrop and navigation-mode blur blend |
-| `distortion.edge_blur` / `edge_blur_start` | Lens blur toward the screen edges, and where it begins (0 center, 1 corners) |
-| `distortion.vignette` | Darkening toward the edges |
-| `distortion.chromatic` | Red/blue fringe toward the edges |
-| `parallax.enabled` / `strength` | The wallpaper follows the camera at this fraction of the windows' speed |
-| `parallax.depth` | How much the wallpaper shrinks as you zoom out (0 keeps its size) |
-| `parallax.desktop` | Also apply parallax when panning the full-size desktop |
-| `navigator.hud_scale` | Size of the whole HUD |
-| `navigator.width` / `top` / `rows` / `row_height` / `rounding` | Palette geometry |
-| `navigator.panel_opacity` | Palette background opacity (lower is glassier) |
-| `navigator.uppercase` / `letter_spacing` | Capitals or text as written, and tracking |
-| `navigator.query_size` / `title_size` / `detail_size` / `corner_size` / `label_size` | Type sizes |
-| `navigator.corner_labels` | Readouts in the screen corners |
-| `navigator.search_height` / `search_border` / `search_border_opacity` / `search_border_color` / `search_glow` | The search field |
-| `navigator.tuning_file` | Where the live tuner saves (default `$XDG_CONFIG_HOME/hypr/spatialoverview-tuning.lua`) |
+Set `enabled = true` in the `restore` part of the settings. The open windows are
+saved every 15 seconds. To save right before you log out as well, let your
+logout key run this first:
 
-`navigator.accent` takes `#rrggbb`, a preset name (`orange`, `amber`, `yellow`,
-`lime`, `green`, `mint`, `teal`, `cyan`, `sky`, `blue`, `indigo`, `violet`,
-`purple`, `magenta`, `pink`, `red`, `white`), or `auto` for your theme's border
-color.
+```sh
+~/.local/share/hyprhome/hyprhome-restore save
+```
 
-For scripts and bindings, `hl.plugin.spatialoverview.canvas(...)` takes
-`search [text]`, `tune`, `fill`, `pin`, `go <place>|next|prev|back`,
-`send <place> [stay]`, `rehome <address> <workspace>` (for scripts: moves a window to another workspace for good), `switch next|prev`, `fit`, `summon`, `zoom in|out`,
-`pan <dir>`, `nudge <dir>`, `undo`, `redo`, `arrange`, `frame`, `land`, `back`,
-`noop` (for keys that do nothing on the canvas) and `refresh`.
-`hyprctl spatialoverview` prints the canvases' state as JSON.
+- **Apps** are started again with the command they were running with. Where that
+  doesn't work, give the right one under `commands`.
+- **Browsers** bring back their own tabs; turn that on in the browser.
+- **Terminals:** kitty opens in the same folder and starts known programs again
+  (btop, nvim, yazi and others; add yours under `terminal_programs`). Other
+  terminals only open again.
+- **The place of a slow app** is kept for 60 seconds (`wait`). After that the
+  other windows use the room, and it gets its place back when it does open.
 
-How each key behaves on the canvas, and what the tests check, is in
-[docs/window-rules.md](docs/window-rules.md).
+`hyprhome-restore show` lists what would be opened. The saved session is in
+`~/.local/state/hyprhome`. It holds window titles and commands, and never leaves
+your computer.
 
-## Troubleshooting
+## Good to know
 
-- **"this build is for a different Hyprland version"**: Hyprland was updated.
-  Run `scripts/install.sh` again.
-- **Nothing happens on `SUPER + CTRL + G`**: check `hyprctl plugin list` and
-  `hyprctl configerrors`. If you load the plugin in your own way, make sure
-  `spatialoverview.lua` is loaded after it.
-- **Something broke**: `scripts/uninstall.sh` puts your desktop back as it was.
-  Please open an issue with your Hyprland version (`hyprctl version`).
+- hyprhome reaches deep into Hyprland, so a new Hyprland version can break it
+  until it is updated. It then doesn't load, and everything else works as usual.
+- It is used every day on one computer (Arch, Hyprland 0.57.2, four monitors);
+  other setups are less tested.
+- Tiling groups can't be made on a canvas.
+- If you close a window in the first seconds after login, its place can stay
+  empty for up to a minute: it might have been the app's startup window.
 
-This hooks deep into Hyprland internals, so a Hyprland update can break it
-until it is updated too. It has been used daily on one setup (Omarchy,
-Hyprland 0.56.2, NVIDIA, two monitors); other setups are less tested.
+## If something is wrong
 
-## Development
+- **"this build is for a different Hyprland version":** Hyprland was updated. Run
+  `./install.sh` again.
+- **Nothing happens on `SUPER + CTRL + G`:** look at `hyprctl plugin list` and
+  `hyprctl configerrors`.
+- **A window didn't come back after login:** `~/.local/state/hyprhome/log` says why.
 
-`make` builds `spatialoverview.so` in the checkout; `scripts/install-live.sh`
-builds it and swaps it into the running session, keeping windows where they
-are. The tests run a nested Hyprland in a window (`tests/*-nested.py`);
-`make test-tools` builds the virtual mouse some of them use.
+When you open an issue, please add the output of `hyprctl version`.
 
-## Credits
+## More
 
-Phantomat began as a fork of
-[hyprland-scroll-overview](https://github.com/yayuuu/hyprland-scroll-overview)
-by yayuuu (Daniel Skorupa) and its contributors, which grew out of the plugin
-work of Vaxry and the Hypr Development team. Their code and history are
-kept in this repository. Neither project endorses this one.
+- [How windows behave on the canvas](docs/canvas.md)
+- [For scripts and your own keys](docs/scripting.md)
+- [Working on hyprhome](CONTRIBUTING.md)
+
+## Where it comes from
+
+hyprhome is a modification of [Phantomat](https://github.com/kaolti/phantomat) by
+Zsolt Kacso, which grew out of
+[hyprland-scroll-overview](https://github.com/yayuuu/hyprland-scroll-overview) by
+Daniel Skorupa (yayuuu) and the plugins of Vaxry and Hypr Development. The move to
+Hyprland 0.57 builds on work by
+[phamnv and stierrrrr-boop](https://github.com/stierrrrr-boop/phantomat/tree/hyprland-0.57).
+Most of the canvas code is theirs, and the whole history is in this repository.
+None of them endorse this project.
+
+What is different from Phantomat:
+
+- Every monitor has its own canvas, instead of one shared by all.
+- The canvas is something you open and close. Closing it brings the tiled layout
+  back exactly.
+- Windows can be dragged between canvases and normal monitors.
+- The login restore is new.
+- Finding has a key of its own, and clicks on a canvas go to the apps.
+- Workspaces as places on the canvas, and the canvas that is always on, are gone.
+- One install script installs, updates, goes back and uninstalls.
+- Many fixes, among them for X11 menus, the focus between monitors and closing
+  the canvas.
+- The tests run in hidden desktops.
 
 ## License
 
-BSD 3-Clause; see [LICENSE](LICENSE).
+BSD 3-Clause, see [LICENSE](LICENSE).

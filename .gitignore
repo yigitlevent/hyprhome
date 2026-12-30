@@ -3,9 +3,3 @@
 hyprhome.so
 hyprhome.so.next
 __pycache__/
-
-# Nix
-result
-result-*
-.envrc
-.direnv/

@@ -1,4 +1,5 @@
 #include "search/Draw.hpp"
+#include "settings/Config.hpp"
 
 #include <algorithm>
 #include <cairo/cairo.h>
@@ -18,23 +19,25 @@ namespace Hyprhome::Hud {
         };
 
         const std::vector<SHelpSection>& helpLeft() {
-            static const SHelpSection              FIND{"Find",
-                                                        {{"Type", "Search"},
-                                                         {"↑ ↓", "Move in results"},
-                                                         {"⇥ ⇧⇥", "Next / prev"},
-                                                         {"⌃1-9", "Jump to result"},
-                                                         {"↵", "Go to window"},
-                                                         {"⇧↵", "Bring it here"},
-                                                         {"Esc", "Clear, then back"}}};
-            static const SHelpSection              MOUSE{"Mouse", {{"Click", "Go to window"}, {"Drag", "Move or pan"}, {"Wheel", "Zoom"}, {"Minimap", "Jump"}}};
-            static const std::vector<SHelpSection> SECTIONS{FIND, MOUSE};
-            return SECTIONS;
+            static const SHelpSection FIND{"Find",
+                                           {{"Type", "Search"},
+                                            {"↑ ↓", "Move in results"},
+                                            {"⇥ ⇧⇥", "Next / prev"},
+                                            {"⌃1-9", "Jump to result"},
+                                            {"↵", "Go to window"},
+                                            {"⇧↵", "Bring it here"},
+                                            {"Esc", "Clear, then back"}}};
+            // Who gets the mouse over a window: the canvas or the app.
+            static const SHelpSection              CANVAS{"Mouse", {{"Click", "Go to window"}, {"Drag", "Move or pan"}, {"Wheel", "Zoom"}, {"Minimap", "Jump"}}};
+            static const SHelpSection              APP{"Mouse", {{"Drag space", "Pan"}, {"⌃ Wheel", "Zoom"}, {"Super drag", "Move window"}, {"Minimap", "Jump"}}};
+            static const std::vector<SHelpSection> WITH_CANVAS{FIND, CANVAS}, WITH_APP{FIND, APP};
+            return Hyprhome::Config::getNavigatorPointer() ? WITH_CANVAS : WITH_APP;
         }
 
         const std::vector<SHelpSection>& helpRight() {
             static const std::vector<SHelpSection> SECTIONS{
                 {"View", {{"←→↑↓", "Nearest that way"}, {"⌃ ←→↑↓", "Pan"}, {"⌃+ ⌃−", "Zoom"}, {"⌃0", "Fit everything"}, {"⌃F", "Frame selection"}}},
-                {"Arrange", {{"⇧ ←→↑↓", "Nudge window"}, {"⌃A", "Tidy all"}, {"⌃Z ⌃⇧Z", "Undo / redo"}, {"Super W", "Close window"}}},
+                {"Arrange", {{"⇧ ←→↑↓", "Nudge window"}, {"⌃A", "Tidy all"}, {"⌃Z ⌃⇧Z", "Undo / redo"}}},
                 {"Anywhere", {{"Alt ⇥", "Recent windows"}, {"Super ⇧ ←→", "Move window"}, {"⌃,", "Tune the look"}}},
             };
             return SECTIONS;
