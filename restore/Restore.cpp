@@ -11,6 +11,8 @@ static constexpr double QUIET         = 10;  // restored once nothing has change
 static constexpr double LATE          = 600; // place windows that turn up late for this long,
 static constexpr double LATE_QUIET    = 180; // or until all are here and nothing changed for this long
 static constexpr double SPLASH        = 60;  // a window that closes this soon was only a startup window
+static constexpr double STARTED       = 10;  // an app is up once all its windows have been open for this long
+static constexpr double CLOSED        = 6;   // a gap left by a window that was open for a while stays this long
 static constexpr double EXTRA_WAIT    = 4;   // an app gets this long to reopen its other windows itself
 
 static const std::string PARKING = "special:hyprhome-restore";
@@ -155,8 +157,24 @@ void Restore::noteClosed(int i) {
     m_place.erase(i);
     if (const auto SPOT = m_spotFor.find(i); SPOT != m_spotFor.end())
         m_place[i] = m_spotAddress[SPOT->second];
-    if (AGE > SPLASH || Apps::isTerminal(E.type))
+    if (AGE > SPLASH || Apps::isTerminal(E.type) || m_changed.contains(E.workspace))
         giveUp(i);
+    else if (AGE > STARTED)
+        m_stayed.insert(i);
+}
+
+// All windows of an app that has several are there: none was a startup window.
+bool Restore::isUp(const std::string& tag) {
+    int count = 0;
+    for (int i = 0; i < int(m_entries.size()); ++i) {
+        if (m_entries[i].tag != tag || m_givenUp.contains(i))
+            continue;
+        const auto CLAIM = m_claims.window.find(i);
+        if (CLAIM == m_claims.window.end() || now() - m_claims.since[CLAIM->second] < STARTED)
+            return false;
+        ++count;
+    }
+    return count > 1;
 }
 
 // Lets go of spots that have done their work.
@@ -167,18 +185,18 @@ void Restore::letGo() {
         m_lastLook = now();
     for (int i = 0; i < int(m_entries.size()); ++i) {
         const auto& E = m_entries[i];
-        if (const auto CLOSED = m_closed.find(i);
-            LOOK && CLOSED != m_closed.end() && !m_claims.window.contains(i) && !m_givenUp.contains(i) && now() - CLOSED->second > 1 && !Apps::anyWithTag(E.tag)) {
-            giveUp(i); // the whole app is gone
+        if (const auto CLOSED_AT = m_closed.find(i); LOOK && CLOSED_AT != m_closed.end() && !m_claims.window.contains(i) && !m_givenUp.contains(i) &&
+            ((m_stayed.contains(i) && now() - CLOSED_AT->second > CLOSED) || (now() - CLOSED_AT->second > 1 && !Apps::anyWithTag(E.tag)))) {
+            giveUp(i); // most likely closed by the user, or the whole app is gone
             continue;
         }
         if (!m_spotFor.contains(i))
             continue;
         if (!holds(i)) {
             const auto CLAIM = m_claims.window.find(i);
-            if (CLAIM != m_claims.window.end() && (Apps::isTerminal(E.type) || now() - m_claims.since[CLAIM->second] > SPLASH))
+            if (CLAIM != m_claims.window.end() && (Apps::isTerminal(E.type) || now() - m_claims.since[CLAIM->second] > SPLASH || m_changed.contains(E.workspace) || isUp(E.tag)))
                 release(i);
-        } else if (now() - std::max(m_began, m_sign[E.tag]) > WAIT) {
+        } else if (now() - std::max(m_began, m_sign[E.tag]) > WAIT || now() - m_began > 2 * WAIT) {
             say("no longer keeping the place of " + nameOf(i));
             release(i);
         }
@@ -190,6 +208,7 @@ void Restore::letGo() {
 void Restore::put(int i, const Window& window) {
     const auto& E = m_entries[i];
     m_closed.erase(i);
+    m_stayed.erase(i);
     m_sign[E.tag] = m_lastChange = now();
     m_shapes.erase(E.workspace);
     if (m_place.contains(i)) {
@@ -311,8 +330,14 @@ void Restore::noteChanges(const std::vector<Window>& all) {
         for (auto& [_, b] : shape)
             b = {(b.x - left) / W, (b.y - top) / H, b.w / W, b.h / H};
 
-        const auto BEFORE = m_shapes.find(workspace);
-        if (BEFORE != m_shapes.end() && std::ranges::equal(BEFORE->second, shape, {}, &Shape::value_type::first, &Shape::value_type::first)) {
+        // Compared with the last time the same windows were there: one that is
+        // being dragged is not for a moment.
+        std::set<std::string> who;
+        for (const auto& [address, _] : shape)
+            who.insert(address);
+        auto&      known  = m_shapes[workspace];
+        const auto BEFORE = known.find(who);
+        if (BEFORE != known.end()) {
             const bool SAME = std::ranges::all_of(shape, [&](const auto& entry) {
                 const auto &A = BEFORE->second.at(entry.first), &B = entry.second;
                 return std::max({std::abs(A.x - B.x), std::abs(A.y - B.y), std::abs(A.w - B.w), std::abs(A.h - B.h)}) < 0.02;
@@ -320,7 +345,7 @@ void Restore::noteChanges(const std::vector<Window>& all) {
             if (!SAME && m_changed.insert(workspace).second)
                 say(std::format("workspace {}: you changed the layout, leaving it alone from now on", workspace));
         }
-        m_shapes[workspace] = shape;
+        known[who] = shape;
     }
 }
 

@@ -38,6 +38,7 @@ class Restore {
     bool trade(int i, const Window& window);
     void place(const Entry& entry, Window window);
     void letGo();
+    bool isUp(const std::string& tag);
     void release(int i);
     void giveUp(int i);
     void askForMore();
@@ -63,12 +64,13 @@ class Restore {
     std::map<int, int>                                              m_spotFor; // entry -> number of its spot
     std::map<int, std::string>                                      m_spotAddress;
     std::map<int, double>                                           m_closed;  // entry -> when a window of it closed again
+    std::set<int>                                                   m_stayed;  // entries whose window was open for a while before it closed
     std::map<std::string, double>                                   m_sign;    // tag -> last sign of life
     std::set<int>                                                   m_givenUp; // closed by the user: nobody waits for these
     std::set<int>                                                   m_asked;   // opened with a command of their own
     std::set<std::string>                                           m_loose;   // workspaces still to be arranged
     std::set<std::string>                                           m_changed; // workspaces the user has rearranged
-    std::map<std::string, Shape>                                    m_shapes;
+    std::map<std::string, std::map<std::set<std::string>, Shape>>   m_shapes;  // workspace -> layout, by the windows there
     std::map<std::string, std::pair<std::set<std::string>, double>> m_busy;
     std::set<std::string>                                           m_canvases, m_seen;
     std::string                                                     m_settings;

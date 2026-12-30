@@ -63,10 +63,22 @@ with Desk("hold") as d:
     check("the slow app got its size", where["late1"][2][0] > 1300 and 550 < where["late1"][2][1] < 700, where["late1"])
     d.close("bad") if "bad" in d.windows() else None
     check("a crashed app's place is given up later, not at once", d.spots() == ["3"], d.spots())
+    # The user goes on right after login: a closed window leaves no gap behind.
+    # Up to 10 seconds it may still be a startup window, whose place is kept.
+    time.sleep(11)
+    d.close("late1")
+    check("a window the user closes soon after leaves its gap for a few seconds only", wait(lambda: "1" not in d.spots(), 9), d.spots())
+    time.sleep(.3)
+    check("and its neighbour takes the room", d.windows()["b1"]["size"][1] > 1000, d.places())
+    d.focus("a2")
+    d.do('hl.dsp.window.swap({ direction = "l" })')
+    time.sleep(1)
+    d.close("late2")
+    check("where the user has moved windows, it leaves none", wait(lambda: "2" not in d.spots(), 1.5), d.spots())
     os.killpg(program.pid, signal.SIGKILL)
     time.sleep(1)
     check("without the program its places close by themselves", not d.spots() and d.windows()["a3"]["size"][0] > 1800, d.places())
-    check("and every window is still there", KITTIES | {"late1", "late2"} <= d.windows().keys(), list(d.windows()))
+    check("and every window is still there", KITTIES <= d.windows().keys(), list(d.windows()))
     check("still running", d.alive())
 
 with Desk("hold-user") as d:
