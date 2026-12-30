@@ -26,14 +26,14 @@ clean = lambda s: s.replace("\t", " ").replace("\n", " ").replace("\r", " ")
 lines = ["# spatial-overview canvas memory v1"]
 for monitor in monitors:
     # Center each camera on the most recently used window it owns.
-    owned = [c for c in clients if c.get("monitor") == monitor["id"] and c.get("mapped") and c["workspace"]["id"] > 0]
+    owned = [c for c in clients if c.get("monitor") == monitor["id"] and c.get("mapped") and not str(c["workspace"].get("name", "")).startswith("special:")]
     if owned:
         c = min(owned, key=lambda c: c.get("focusHistoryID", 1 << 30))
         w, h = monitor["width"] / monitor["scale"], monitor["height"] / monitor["scale"]
         cx, cy = c["at"][0] + c["size"][0] / 2, c["at"][1] + c["size"][1] / 2
         lines.append(f"camera\t{monitor['name']}\t{cx - monitor['x'] - w / 2:.1f}\t{cy - monitor['y'] - h / 2:.1f}")
 for c in clients:
-    if not c.get("mapped") or not c.get("floating") or c["workspace"]["id"] <= 0 or c.get("pinned"):
+    if not c.get("mapped") or not c.get("floating") or str(c["workspace"].get("name", "")).startswith("special:") or c.get("pinned"):
         continue
     klass = clean(c.get("class") or c.get("initialClass") or "")
     title = clean(c.get("title") or c.get("initialTitle") or klass)

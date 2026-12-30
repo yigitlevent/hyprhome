@@ -68,6 +68,15 @@ void unregisterScrollOverview(IOverview* overview) {
     if (!overview)
         return;
 
+    // Keep it alive until it is off the list. Its destructor puts windows back,
+    // which runs hooks that look canvases up; destroying it from inside the
+    // erase let them find the dying one and free it twice.
+    std::vector<SP<IOverview>> doomed;
+    for (const auto& candidate : g_scrollOverviews) {
+        if (candidate.get() == overview)
+            doomed.emplace_back(candidate);
+    }
+
     std::erase_if(g_scrollOverviews, [overview](const auto& candidate) { return candidate.get() == overview; });
     g_pScrollOverview = activeScrollOverview();
 }

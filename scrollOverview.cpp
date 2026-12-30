@@ -30,6 +30,7 @@
 #include <hyprland/src/config/shared/animation/AnimationTree.hpp>
 #include <hyprland/src/config/shared/complex/ComplexDataTypes.hpp>
 #include <hyprland/src/protocols/PointerConstraints.hpp>
+#include <hyprland/src/protocols/core/Subcompositor.hpp>
 #include <hyprland/src/pointer/PointerController.hpp>
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/animation/AnimationManager.hpp>
@@ -223,7 +224,16 @@ static void moveCanvasWindowToWorkspace(const PHLWINDOW& w, const PHLWORKSPACE& 
 static void restoreCanvasNativeLayout() {
     if (g_canvasNativeLayout.empty()) return;
     g_canvasRestoring = true;
-    for (auto& [id, saved] : g_canvasNativeLayout) {
+    // Tiling places windows in the order they return to it, so bring them back
+    // left to right, then top to bottom, as they were.
+    std::vector<typename std::decay_t<decltype(g_canvasNativeLayout)>::value_type*> order;
+    for (auto& entry : g_canvasNativeLayout)
+        order.push_back(&entry);
+    std::ranges::sort(order, [](const auto* a, const auto* b) {
+        return a->second.box.x != b->second.box.x ? a->second.box.x < b->second.box.x : a->second.box.y < b->second.box.y;
+    });
+    for (auto* entry : order) {
+        auto& [id, saved] = *entry;
         const auto w = saved.window.lock();
         if (!validMapped(w) || !w->layoutTarget()) continue;
         g_canvasSpatialLayout[id] = w->layoutTarget()->position();
@@ -244,6 +254,23 @@ static void restoreCanvasNativeLayout() {
             w->layoutTarget()->warpPositionSize();
         }
         Fullscreen::controller()->setFullscreenMode(w, saved.fullscreen.internal, saved.fullscreen.client);
+    }
+    // Tiled windows can come back with neighbours swapped. Trade places until
+    // each is where it was.
+    const auto samePlace = [](const CBox& a, const CBox& b) { return std::abs(a.x - b.x) < 4 && std::abs(a.y - b.y) < 4; };
+    for (auto* entry : order) {
+        const auto& saved = entry->second;
+        const auto  w     = saved.window.lock();
+        if (saved.floating || !validMapped(w) || !w->layoutTarget() || samePlace(w->layoutTarget()->position(), saved.box))
+            continue;
+        for (auto* other : order) {
+            const auto o = other->second.window.lock();
+            if (other == entry || other->second.floating || !validMapped(o) || !o->layoutTarget() || o->m_workspace != w->m_workspace ||
+                !samePlace(o->layoutTarget()->position(), saved.box))
+                continue;
+            g_layoutManager->switchTargets(w->layoutTarget(), o->layoutTarget(), false);
+            break;
+        }
     }
     g_canvasNativeLayout.clear();
     g_canvasManagedTargets.clear();
@@ -487,6 +514,9 @@ static PHLWINDOW getOverviewWindowToShow(const PHLWINDOW& window) {
     return window;
 }
 
+// The screen whose canvas is taking in its windows but is not on the list yet.
+static const void* g_canvasBuildingFor = nullptr;
+
 static bool shouldShowOverviewWindow(const PHLWINDOW& window) {
     const auto WINDOW = getOverviewWindowToShow(window);
 
@@ -505,6 +535,12 @@ static bool shouldShowOverviewWindow(const PHLWINDOW& window) {
 
     // Fullscreen on a screen of its own: Hyprland shows it there, natively.
     if (canvasFullscreenWindow(WINDOW))
+        return false;
+
+    // A canvas holds the windows of the screens it is open on. The other
+    // screens keep their windows where they are.
+    if (!scrollOverviews().empty() && WINDOW->m_monitor.lock().get() != g_canvasBuildingFor &&
+        !scrollOverviewForMonitor(WINDOW->m_monitor.lock()))
         return false;
 
     return true;
@@ -2578,10 +2614,11 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
             g_canvasMemoryStarted     = true;
             g_canvasMemoryRestoreUntil = Time::steadyNow() + std::chrono::seconds(45);
         }
-        seedCanvasWindows();
         if (SpatialOverview::Experiments::on(ECanvasExperiment::Persist))
             loadSharedCanvasLayout();
     }
+    // Every canvas takes in the windows of its own screen.
+    seedCanvasWindows();
 
     rememberSelection(Desktop::focusState()->window());
     viewportCurrentWorkspace = activeWorkspaceIndex();
@@ -4767,6 +4804,10 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
         return false;
 
     if (window->m_workspace && workspaceIsSpecial(window->m_workspace)) return false;
+    // Only this screen's windows, or those of another screen with a canvas. A
+    // canvas that is still being built is not on the list yet, so the check in
+    // shouldShowOverviewWindow cannot do this alone.
+    if (window->m_monitor != pMonitor && !scrollOverviewForMonitor(window->m_monitor.lock())) return false;
     if (!g_canvasNativeLayout.contains(window->metadata().stableID()))
         g_canvasNativeLayout.emplace(window->metadata().stableID(), saveCanvasWindow(window));
 
@@ -5210,8 +5251,10 @@ void CScrollOverview::seedCanvasWindows() {
         return;
 
     const std::vector<PHLWINDOW> WINDOWS{Desktop::windowState()->windows().begin(), Desktop::windowState()->windows().end()};
+    g_canvasBuildingFor = pMonitor.lock().get();
     for (const auto& window : WINDOWS)
         manageCanvasWindow(window, true);
+    g_canvasBuildingFor = nullptr;
 }
 
 void CScrollOverview::forwardCanvasPointerMotion(uint32_t timeMs) {
@@ -5596,6 +5639,15 @@ CBox CScrollOverview::draggedWindowBoxFor(PHLWINDOW window, size_t workspaceIdx,
     return box;
 }
 
+// With a camera per screen, a dragged window takes the zoom of the screen the
+// pointer is on, so it is drawn at the size it will have once dropped there.
+float CScrollOverview::dragPreviewScale() const {
+    const auto  OVERVIEW = scrollOverviewAt(g_pInputManager->getMouseCoordsInternal());
+    const auto* TARGET   = OVERVIEW ? dynamic_cast<const CScrollOverview*>(OVERVIEW.get()) : nullptr;
+    const auto* SOURCE   = TARGET && TARGET->isCanvasDesktop() && isCanvasDesktop() ? TARGET : this;
+    return std::max(SOURCE->scale->value(), 0.01F);
+}
+
 CBox CScrollOverview::draggedWindowGlobalBox() const {
     const auto WINDOW  = getOverviewWindowToShow(dragActiveWindow.lock());
     const auto MONITOR = pMonitor.lock();
@@ -5610,7 +5662,7 @@ CBox CScrollOverview::draggedWindowGlobalBox() const {
         workspaceOverviewOffset(WORKSPACEIDX, activeWorkspaceIndex(), getWorkspaceRenderedPitch(MONITOR, scale->value(), layout));
     const auto SOURCEBOX =
         getOverviewDragWindowBox(WINDOW, MONITOR, scale->value(), viewOffset->value(), WORKSPACEOFFSET, layout, false);
-    const auto GLOBALSIZE = SOURCEBOX.size() * (1.F / std::max(MONITOR->m_scale, 0.01F));
+    const auto GLOBALSIZE = SOURCEBOX.size() * (dragPreviewScale() / (std::max(scale->value(), 0.01F) * std::max(MONITOR->m_scale, 0.01F)));
     const auto CURSOR     = g_pInputManager->getMouseCoordsInternal();
 
     return {
@@ -6445,10 +6497,17 @@ void CScrollOverview::endWindowDrag() {
         auto       GLOBALBOX  = CBox{GLOBALPOS, GLOBALSIZE};
         const auto WORKSPACE  = workspaceIdx < images.size() && images[workspaceIdx] ? images[workspaceIdx]->pWorkspace : WINDOW->m_workspace;
 
+        // Dropped on another screen's canvas: that screen's camera says which
+        // spot is under the pointer. Only linked screens share this one's.
+        const bool OTHERCANVAS = CANVASDESKTOPDROP && dropOverview != this && DROPMONITOR && !DRAGBOX.empty();
+        if (OTHERCANVAS)
+            GLOBALBOX = CBox{dropOverview->overviewPointToGlobal(dropWorkspaceIdx, DRAGBOX.pos()),
+                             DRAGBOX.size() * (1.F / (std::max(dropOverview->scale->value(), 0.01F) * std::max(DROPMONITOR->m_scale, 0.01F)))};
+
         if (!ScrollOverview::Config::getCanvasEnabled() || !ScrollOverview::Config::getCanvasAllowWindowOverflow())
             GLOBALBOX = clampBoxToWorkspace(GLOBALBOX, WORKSPACE, MONITOR, WINDOW->presentation().borderSize());
         else
-            GLOBALBOX = snapCanvasWindowBox(GLOBALBOX, MONITOR);
+            GLOBALBOX = OTHERCANVAS ? dropOverview->snapCanvasWindowBox(GLOBALBOX, DROPMONITOR) : snapCanvasWindowBox(GLOBALBOX, MONITOR);
 
         TARGET->damageEntire();
         TARGET->setPositionGlobal(GLOBALBOX);
@@ -8130,7 +8189,7 @@ void CScrollOverview::renderDraggedWindow(PHLMONITOR monitor, size_t activeIdx, 
         GLOBALBOX.size() * monitor->m_scale,
     };
 
-    renderWindowLive(monitor, WINDOW, windowBox, dragOwner->scale->value(), now, nullptr, true);
+    renderWindowLive(monitor, WINDOW, windowBox, dragOwner->dragPreviewScale(), now, nullptr, true);
 }
 
 bool CScrollOverview::hasVisiblePrecomputedBlurWindow(PHLMONITOR monitor, size_t activeIdx, float workspacePitch, float renderScale) const {
@@ -8774,6 +8833,16 @@ bool CScrollOverview::shouldHandleSurfaceDamage(SP<CWLSurfaceResource> surface) 
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || closing || !surface)
         return true;
+
+    // A subsurface (where browsers such as Firefox draw the page) belongs to the
+    // window of its top-level surface. Without this it is only repainted by the
+    // idle timer. From upstream issue 21.
+    if (surface->m_role && surface->m_role->role() == SURFACE_ROLE_SUBSURFACE) {
+        const auto ROLE = dynamic_cast<CSubsurfaceRole*>(surface->m_role.get());
+        const auto SUB  = ROLE ? ROLE->m_subsurface.lock() : nullptr;
+        if (const auto T1 = SUB ? SUB->t1Parent() : nullptr; T1 && T1 != surface)
+            surface = T1;
+    }
 
     const auto HLSURFACE = Desktop::View::CWLSurface::fromResource(surface);
     if (!HLSURFACE)
@@ -10031,6 +10100,15 @@ void CScrollOverview::landOnWindow(PHLWINDOW window) {
     if (!shouldShowOverviewWindow(window) || windowIsPinned(window)) {
         if (canvasNavigationActive)
             toggleCanvasNavigation();
+        return;
+    }
+
+    // Without a canvas that stays at full size there is nothing to land on:
+    // zooming in would only take panning and zooming away. Just select it.
+    if (!isPersistentCanvas()) {
+        Desktop::windowState()->raise(window);
+        selectOverviewWindow(window, viewportCurrentWorkspace, false);
+        damage();
         return;
     }
 

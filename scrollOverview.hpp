@@ -226,6 +226,7 @@ class CScrollOverview : public IOverview {
     CBox      draggedWindowBox(size_t workspaceIdx) const;
     CBox      draggedWindowBoxFor(PHLWINDOW window, size_t workspaceIdx, const Vector2D& pointLocal, const Vector2D& grabRatio) const;
     CBox      draggedWindowGlobalBox() const;
+    float dragPreviewScale() const;
     void      refreshDragOriginalOverviewBoxes();
     void      clearDragPending();
     void      beginWindowDrag(PHLWINDOW window);

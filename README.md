@@ -1,4 +1,47 @@
-# Phantomat
+# Phantomat (fork)
+
+> This is a fork of [kaolti/phantomat](https://github.com/kaolti/phantomat),
+> brought to Hyprland 0.57.2. Most of this README is the original's.
+
+## What differs from the original
+
+- **Builds on Hyprland 0.57.2**, using the port by phamnv and additions by
+  stierrrrr-boop ([their branch](https://github.com/stierrrrr-boop/phantomat/tree/hyprland-0.57)),
+  including touchscreen panning and a `scatter` action.
+- **A canvas can cover one screen.** It takes only that screen's windows and
+  leaves the other screens alone.
+- **Crash fixed** when closing a canvas (the same canvas could be freed twice).
+- **Closing a canvas restores tiling**, including which side each window was on.
+- **Picking a window no longer zooms into it** when `canvas.persistent` is off.
+  It is selected and raised, and you stay zoomed out.
+- **Dragging between screens with separate cameras** uses the camera of the
+  screen you drop on.
+- Firefox-style windows repaint at full rate (the fix from upstream issue 21),
+  and `min_zoom = 0.05` no longer reports a config error.
+
+To get the per-screen setup, add this to `~/.config/hypr/spatialoverview.lua`:
+
+```lua
+hl.config({ plugin = { spatialoverview = {
+  canvas = { persistent = false, linked_screens = false },
+  distortion = { enabled = false }, -- optional: no curved lens
+} } })
+
+hl.unbind("SUPER + CTRL + G")
+hl.bind("SUPER + CTRL + G", function() hl.plugin.spatialoverview.overview("toggle") end)
+hl.bind("SUPER + CTRL + SHIFT + G", function() hl.plugin.spatialoverview.overview("toggle all") end)
+```
+
+**Known limits**
+
+- Tested on one machine, and with nested test sessions.
+- A window cannot be dragged from a single-screen canvas to another screen.
+- With Hyprland 0.57, `scripts/install.sh` cannot swap a new build into a
+  running session, because its unload helper is not ported yet. Log out and
+  back in instead.
+- The original's nested tests have not been run against these changes.
+
+---
 
 A zoomable, infinite-canvas window manager for Hyprland. Every window lives
 on one endless plane instead of in workspaces. Press a key and the view pulls
@@ -51,7 +94,7 @@ Arch or Omarchy:
 
 ```sh
 sudo pacman -S --needed base-devel git hyprland hyprgraphics pango lua
-git clone https://github.com/kaolti/phantomat.git
+git clone https://github.com/yigitlevent/phantomat.git
 cd phantomat
 scripts/install.sh
 ```
