@@ -49,6 +49,7 @@ const std::vector<SP<IOverview>>& canvases();
 SP<IOverview>                     canvasForMonitor(PHLMONITOR monitor);
 SP<IOverview>                     canvasAt(const Vector2D& point);
 SP<IOverview>                     activeCanvas();
+SP<IOverview>                     focusedCanvas();
 void                              closeAll();
 void                              registerCanvas(const SP<IOverview>& overview);
 void                              unregisterCanvas(IOverview* overview);

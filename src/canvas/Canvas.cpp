@@ -257,7 +257,7 @@ void CCanvas::close() {
 
     closeApplied = true;
 
-    const bool ACTIVATESELECTION = activeCanvas().get() == this;
+    const bool ACTIVATESELECTION = focusedCanvas().get() == this;
     setClosing(true);
     endNavigatorSessionIfIdle();
 

@@ -31,6 +31,13 @@ SP<IOverview> canvasAt(const Vector2D& point) {
 
 bool canvasSteppedAside(const PHLMONITOR& monitor); // Fullscreen.cpp
 
+// The canvas on the screen in use. None if that screen has no canvas: keys and
+// focus there are not for the canvases on other screens.
+SP<IOverview> focusedCanvas() {
+    return canvasForMonitor(Desktop::focusState()->monitor());
+}
+
+// The canvas being drawn or searched, which need not be on the screen in use.
 SP<IOverview> activeCanvas() {
     if (const auto monitor = Desktop::focusState()->monitor()) {
         if (const auto overview = canvasForMonitor(monitor))

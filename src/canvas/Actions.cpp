@@ -39,7 +39,14 @@ static SP<IOverview> dispatcherOverview() {
     if (Config::Actions::state() && Config::Actions::state()->m_lastMouseCode != 0)
         return g_pInputManager ? canvasAt(g_pInputManager->getMouseCoordsInternal()) : SP<IOverview>{};
 
-    return activeCanvas();
+    return focusedCanvas();
+}
+
+// Whether keys are for a canvas: there is one on the screen in use, or it is
+// only out of the way of a fullscreen window.
+static bool onCanvas() {
+    const auto OVERVIEW = focusedCanvas();
+    return OVERVIEW ? !OVERVIEW->isClosing() : canvasSteppedAside(Desktop::focusState()->monitor());
 }
 
 bool openCanvasOverview(PHLMONITOR monitor) {
@@ -190,15 +197,13 @@ static SDispatchResult onCanvasDispatcher(std::string arg) {
         return {};
     }
     if (arg == "fill")
-        return canvasToggleFill(Desktop::focusState()->window()) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
+        return onCanvas() && canvasToggleFill(Desktop::focusState()->window()) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
     if (arg == "pin")
-        return canvasTogglePin(Desktop::focusState()->window()) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
+        return onCanvas() && canvasTogglePin(Desktop::focusState()->window()) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
     // For keys that have nothing to do on the canvas (tiling): succeeds, so
-    // canvas_or() bindings skip their fallback, only while a canvas is open.
+    // canvas_or() bindings skip their fallback, only on a canvas.
     if (arg == "noop")
-        return std::ranges::any_of(canvases(), [](const auto& overview) { return overview && !overview->isClosing(); }) ?
-            SDispatchResult{} :
-            SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
+        return onCanvas() ? SDispatchResult{} : SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
     if (arg.starts_with("tile "))
         return canvasTile(arg.substr(5)) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "tile: these windows can't be split that way"};
     if (arg.starts_with("trade "))

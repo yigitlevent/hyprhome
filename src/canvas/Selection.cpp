@@ -135,7 +135,7 @@ PHLWINDOW CCanvas::windowClosestToWorkspaceCenter(size_t workspaceIdx) const {
 }
 
 void CCanvas::ensureCanvasKeyboardFocus(PHLWINDOW window) {
-    if (closing || activeCanvas().get() != this || !g_pSeatManager)
+    if (closing || focusedCanvas().get() != this || !g_pSeatManager)
         return;
 
     window = getOverviewWindowToShow(window ? window : Desktop::focusState()->window());
@@ -250,7 +250,7 @@ void CCanvas::syncSelectionToViewport() {
     }
 
     closeOnWindow.reset();
-    if (activeCanvas().get() == this)
+    if (focusedCanvas().get() == this)
         Desktop::focusState()->fullWindowFocus(nullptr, Desktop::FOCUS_REASON_DESKTOP_STATE_CHANGE);
 }
 
@@ -269,7 +269,7 @@ void CCanvas::syncFocusedSelection() {
 
     closeOnWindow = window;
 
-    if (activeCanvas().get() != this)
+    if (focusedCanvas().get() != this)
         return;
 
     if (Desktop::focusState()->window() == window && window->m_workspace == pMonitor->m_activeWorkspace) {

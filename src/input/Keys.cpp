@@ -439,7 +439,7 @@ void CCanvas::onKeyboardKey(const IKeyboard::SKeyEvent& event, Event::SCallbackI
     } else if (event.state == WL_KEYBOARD_KEY_STATE_PRESSED)
         Hyprhome::Navigator::takeConsumed(event.keycode); // a fresh press means its old release was lost
 
-    if (closing || activeCanvas().get() != this)
+    if (closing || focusedCanvas().get() != this)
         return;
 
     if (isTopLayerFocused(pMonitor.lock()))
