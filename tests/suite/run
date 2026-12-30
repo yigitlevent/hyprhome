@@ -18,7 +18,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = f"{ROOT}/.build/test"
-TESTS = ["layout", "move", "drag", "beside", "input", "close", "fullscreen", "search", "keys", "arrows", "x11", "restore",
+TESTS = ["layout", "move", "drag", "beside", "input", "close", "fullscreen", "search", "keys", "arrows", "x11", "restore", "hold", "login",
          "random_use 1", "random_use 2", "slow_apps itself none", "slow_apps itself main",
          "slow_apps itself all", "slow_apps asked none", "slow_apps asked all"]
 LONGEST = 420
@@ -50,8 +50,9 @@ jobs = next((int(a[2:]) for a in sys.argv[1:] if a.startswith("-j")), 5)
 words = [a for a in sys.argv[1:] if not a.startswith("-")]
 tests = [t for t in TESTS if not words or any(w in t for w in words)]
 os.makedirs(OUT, exist_ok=True)
-subprocess.run(["make", "-s", "-C", ROOT, "test-tools"], check=True)
-env = dict(os.environ, TEST_PLUGIN=f"{OUT}/plugin-{os.getpid()}.so")
+subprocess.run(["make", "-s", "-C", ROOT, "test-tools", "restore"], check=True)
+env = dict(os.environ, TEST_PLUGIN=f"{OUT}/plugin-{os.getpid()}.so", TEST_RESTORE=f"{OUT}/restore-{os.getpid()}")
+shutil.copy(os.environ.get("TEST_RESTORE", f"{ROOT}/.build/hyprhome-restore"), env["TEST_RESTORE"])
 shutil.copy(os.environ.get("TEST_PLUGIN", f"{ROOT}/.build/dev/spatialoverview.so"), env["TEST_PLUGIN"])
 began = time.time()
 try:
@@ -59,5 +60,6 @@ try:
         results = list(pool.map(run, tests))
 finally:
     os.remove(env["TEST_PLUGIN"])
+    os.remove(env["TEST_RESTORE"])
 print(f"{results.count(True)} of {len(results)} tests passed in {time.time() - began:.0f}s")
 sys.exit(not all(results))

@@ -204,6 +204,10 @@ static SDispatchResult onCanvasDispatcher(std::string arg) {
         return std::ranges::any_of(scrollOverviews(), [](const auto& overview) { return overview && !overview->isClosing(); }) ?
             SDispatchResult{} :
             SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
+    if (arg.starts_with("tile "))
+        return canvasTile(arg.substr(5)) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "tile: these windows can't be split that way"};
+    if (arg.starts_with("trade "))
+        return canvasTrade(arg.substr(6)) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "trade: <window address> <window address>"};
     if (arg.starts_with("rehome "))
         return canvasRehomeWindow(arg.substr(7)) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "rehome: <window address> <workspace number>"};
     if (!CANVAS)

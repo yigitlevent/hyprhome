@@ -124,12 +124,15 @@ bool                          shouldShowPinnedFloatingOverviewWindow(const PHLWI
 void                          unconstrainCanvasWindows();
 void                          syncWorkspaceGeometry(const PHLWORKSPACE& workspace);
 bool                          canvasRehomeWindow(const std::string& args);
+bool                          canvasRehome(const PHLWINDOW& window, const PHLWORKSPACE& workspace);
 
 // canvas/NativeLayout.cpp
-SCanvasSavedWindow saveCanvasWindow(PHLWINDOW w);
-void               captureCanvasTiling(const PHLWORKSPACE& workspace);
-void               restoreCanvasNativeLayout(const PHLMONITOR& only = {});
-void               restoreActiveWorkspaceVisibility();
+SCanvasSavedWindow         saveCanvasWindow(PHLWINDOW w);
+void                       captureCanvasTiling(const PHLWORKSPACE& workspace);
+std::optional<SCanvasTile> canvasTilingOf(const PHLWORKSPACE& workspace);
+void                       setCanvasTiling(const PHLWORKSPACE& workspace, const SCanvasTile& tiling);
+void                       restoreCanvasNativeLayout(const PHLMONITOR& only = {});
+void                       restoreActiveWorkspaceVisibility();
 
 // input/Drag.cpp
 void finishCanvasHandedDrag();
@@ -200,3 +203,15 @@ void registerActions();
 void cancelPendingActions();
 bool openCanvasOverview(PHLMONITOR monitor);
 void requestFlightDeckNative(PHLWINDOW window, Fullscreen::eFullscreenMode mode);
+
+// restore/Spots.cpp
+bool isRestoreSpot(const PHLWINDOW& window);
+bool canvasTile(const std::string& args);
+bool canvasTrade(const std::string& args);
+void canvasRefillSpot(const PHLWINDOW& closing);
+void scheduleParkedRescue();
+void cancelParkedRescue();
+void scheduleParkedRescue();
+
+// restore/Start.cpp
+void cancelRestoreStart();

@@ -12,20 +12,13 @@ shutil.rmtree(WORK, ignore_errors=True)
 os.makedirs(WORK)
 SLOW, FRIENDS = f"python3 {APPS}/slow.py {HOW} {WORK}", f"python3 {APPS}/friends.py {WORK}"
 
-# The same program, told about this app the way it knows about Steam.
-with open(RESTORE) as f:
-    source = f.read()
-known = 'EXTRA_WINDOWS = {\n'
-assert known in source
-program = f"{WORK}/session-restore"
-with open(program, "w") as f:
-    f.write(source.replace(known, f'{known}    ("slowapp", "Friends List"): {FRIENDS.split()!r},\n'))
-os.chmod(program, 0o755)
+# Told about this app as the example settings do about Steam.
+SETTINGS = {"windows": [{"class": "slowapp", "title": "Friends List", "command": FRIENDS}]}
 
 
 def places(d):
     return {c["title"] if c["class"] == "slowapp" else c["class"]:
-            (c["workspace"]["name"], tuple(c["at"]), tuple(c["size"]), c["floating"]) for c in d.query("clients")}
+            (c["workspace"]["name"], tuple(c["at"]), tuple(c["size"]), c["floating"]) for c in d.clients()}
 
 
 def titles():
@@ -42,7 +35,7 @@ with Desk(f"{NAME}-1") as d:
         d.do(f"hl.dsp.exec_cmd([[{FRIENDS}]], {{ workspace = '4 silent' }})")
     wait(lambda: "Friends List" in places(d), 20)
     time.sleep(1)
-    address = {c["title"]: c["address"] for c in d.query("clients")}
+    address = {c["title"]: c["address"] for c in d.clients()}
     for title in ("Slow", "Friends List"):
         d.do(f"hl.dsp.window.move({{ workspace = '4', follow = false, window = 'address:{address[title]}' }})")
         time.sleep(.4)
@@ -50,18 +43,16 @@ with Desk(f"{NAME}-1") as d:
     d.do('hl.dsp.layout("splitratio 1.5 exact")')
     time.sleep(.6)
     want = places(d)
-    subprocess.run([program, "save"], env=dict(d.env, SESSION_RESTORE_STATE=WORK), check=True)
+    check("saving works", d.restore("save", WORK, **SETTINGS).wait() == 0)
 
 with Desk(f"{NAME}-2") as d:
-    env = dict(d.env, SESSION_RESTORE_STATE=WORK)
-    started = subprocess.Popen([program, "start"], env=env, start_new_session=True,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    started = d.restore("start", WORK, **SETTINGS)
     if CANVASES != "none":
         time.sleep(3)
         d.do("hl.dsp.focus({ monitor = 'DP-1' })")
         d.canvas("open all" if CANVASES == "all" else "open DP-1")
     time.sleep(12)
-    subprocess.run([program, "save"], env=env, capture_output=True)
+    d.restore("save", WORK).wait()
     early = titles()
     check("logging out early keeps the late windows", sum("Slow" in t or t == "Friends List" for t in early) == 2, early)
     wait(lambda: all(places(d).get(t, ("",))[0] == "4" for t in ("Slow", "Friends List")), 35)

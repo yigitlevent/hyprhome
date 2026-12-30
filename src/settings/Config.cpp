@@ -20,6 +20,8 @@ extern "C" {
 #include <lua.h>
 }
 
+int restoreLua(lua_State* L); // restore/Start.cpp
+
 namespace {
 
     ScrollOverview::Config::TGestureRegistrar g_gestureRegistrar = nullptr;
@@ -74,11 +76,11 @@ namespace {
                 .name = "canvas",
                 .argPattern =
                     std::regex{
-                        R"(^((place|viewport)[ \t]+-?[0-9]+[ \t]+-?[0-9]+|area[ \t]+[1-9][0-9]*|send[ \t]+[1-9][0-9]*([ \t]+stay)?|rehome[ \t]+0x[0-9a-f]+[ \t]+[1-9][0-9]*|go[ \t]+([1-9][0-9]*|next|prev|back)|refresh|arrange|scatter|land|back|frame|undo|redo|fit|summon|tune|fill|pin|noop|search([ \t]+[^"\\]+)?|zoom[ \t]+(in|out)|(pan|nudge)[ \t]+(left|right|up|down)|native|maximize|fullscreen|restore|switch[ \t]+(next|prev))$)"},
+                        R"(^((place|viewport)[ \t]+-?[0-9]+[ \t]+-?[0-9]+|area[ \t]+[1-9][0-9]*|send[ \t]+[1-9][0-9]*([ \t]+stay)?|rehome[ \t]+0x[0-9a-f]+[ \t]+[1-9][0-9]*|tile[ \t]+[0-9a-frdx(). -]+|trade[ \t]+0x[0-9a-f]+[ \t]+0x[0-9a-f]+|go[ \t]+([1-9][0-9]*|next|prev|back)|refresh|arrange|scatter|land|back|frame|undo|redo|fit|summon|tune|fill|pin|noop|search([ \t]+[^"\\]+)?|zoom[ \t]+(in|out)|(pan|nudge)[ \t]+(left|right|up|down)|native|maximize|fullscreen|restore|switch[ \t]+(next|prev))$)"},
                 .typeArgError    = "expected a string argument",
                 .invalidArgError = "expected: search [text] | tune | fill | pin | noop | fit | summon | zoom in|out | pan/nudge left|right|up|down | undo | redo | arrange | "
                                    "scatter | land | back | frame | place <column> <row> | viewport <x> <y> | area <id> | go <place>|next|prev|back | send <place> [stay] | rehome "
-                                   "<address> <workspace> | refresh | native | maximize | fullscreen | restore | switch next|prev",
+                                   "<address> <workspace> | tile <splits> | trade <address> <address> | refresh | native | maximize | fullscreen | restore | switch next|prev",
                 .luaFunction     = [](lua_State* L) { return dispatcherFactoryLua(L, "canvas"); },
             },
         };
@@ -273,6 +275,7 @@ namespace ScrollOverview::Config {
 
         HyprlandAPI::addLuaFunction(SCROLLOVERVIEW_HANDLE, "spatialoverview", "_dispatch", ::runDispatcherActionLua);
         HyprlandAPI::addLuaFunction(SCROLLOVERVIEW_HANDLE, "spatialoverview", "configure", ::configureLua);
+        HyprlandAPI::addLuaFunction(SCROLLOVERVIEW_HANDLE, "spatialoverview", "restore", ::restoreLua);
         // Lets a config apply newer settings only when the loaded build knows
         // them: 2 = navigator, switcher, layout memory; 3 = live tuner, HUD and
         // lens settings, parallax.

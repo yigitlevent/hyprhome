@@ -44,15 +44,23 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     static auto MONITORREMOVED   = Event::bus()->m_events.monitor.removed.listen(dropMonitorOverview);
     static auto MONITORDESTROYED = Event::bus()->m_events.monitor.destroyMon.listen(dropMonitorOverview);
 
+    static auto RESTOREDWINDOW = Event::bus()->m_events.window.open.listen([](PHLWINDOW) {
+        if (!g_unloading)
+            scheduleParkedRescue();
+    });
+
     // Fullscreen on the canvas: only the screen showing the window steps
     // aside, and comes back after (canvas/Fullscreen.cpp).
     static auto CANVASFULLSCREEN          = Event::bus()->m_events.window.fullscreen.listen([](PHLWINDOW window) {
         if (!g_unloading)
             canvasFullscreenEvent(window);
     });
-    static auto CANVASFULLSCREENCLOSE     = Event::bus()->m_events.window.close.listen([](PHLWINDOW) {
-        if (!g_unloading)
+    static auto CANVASFULLSCREENCLOSE     = Event::bus()->m_events.window.close.listen([](PHLWINDOW window) {
+        if (!g_unloading) {
+            canvasRefillSpot(window);
+            scheduleParkedRescue();
             canvasFullscreenEvent(nullptr);
+        }
     });
     static auto CANVASFULLSCREENMOVE      = Event::bus()->m_events.window.moveToWorkspace.listen([](PHLWINDOW, PHLWORKSPACE) {
         if (!g_unloading)
@@ -98,6 +106,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
 APICALL EXPORT void PLUGIN_EXIT() {
     cancelPendingActions();
+    cancelRestoreStart();
+    cancelParkedRescue();
     if (g_pHyprRenderer)
         Render::IHyprRenderer::currentPass(g_pHyprRenderer->context()).removeAllOfType("CScrollOverviewPassElement");
 

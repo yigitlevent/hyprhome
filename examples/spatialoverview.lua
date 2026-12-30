@@ -181,6 +181,34 @@ if hl.plugin.spatialoverview.tuning_file then
   end
 end
 
+-- Login restore: brings the windows of the last session back to their places
+-- after login. Off unless you turn it on. Set `enabled = true`, and run
+-- `hyprhome-restore save` just before logging out (it also saves every 15
+-- seconds by itself).
+if hl.plugin.spatialoverview.restore then
+  hl.plugin.spatialoverview.restore({
+    enabled = false,
+    -- Seconds the place of a slow app stays empty. After that the other
+    -- windows use the room until it comes.
+    wait = 60,
+    -- Apps that need another command than the one they run as: class = command.
+    commands = {
+      steam = "steam",
+      spotify = "spotify-launcher",
+    },
+    -- Windows an app does not reopen by itself, and what opens them.
+    windows = {
+      { class = "steam", title = "Friends List", command = "steam steam://open/friends" },
+    },
+    -- What to start again inside kitty: true repeats the command it was started
+    -- with, false leaves it out. btop, htop, nvtop, nvim, vim, yazi, lazygit,
+    -- opencode and claude already are.
+    terminal_programs = {},
+    -- Window classes that are never saved.
+    skip = {},
+  })
+end
+
 -- The canvas. The first press of a session creates it and zooms out.
 bind("SUPER + CTRL + G", "Zoom out and search", function()
   hl.plugin.spatialoverview.overview("toggle all")

@@ -120,6 +120,30 @@ static void restoreCanvasTiling(const PHLWORKSPACE& workspace, const SCanvasTile
     DWINDLE->recalculate();
 }
 
+// How a workspace is split, or was before the canvas opened there. Nothing for
+// layouts other than dwindle.
+std::optional<SCanvasTile> canvasTilingOf(const PHLWORKSPACE& workspace) {
+    const auto IT = std::ranges::find_if(g_canvasNativeTiling, [&workspace](const auto& entry) { return entry.workspace.lock() == workspace; });
+    if (IT != g_canvasNativeTiling.end())
+        return IT->root;
+    auto* const DWINDLE = canvasDwindleOf(workspace);
+    const auto  ROOT    = DWINDLE ? canvasTilingRoot(DWINDLE) : nullptr;
+    return ROOT ? std::optional{captureCanvasTile(ROOT)} : std::nullopt;
+}
+
+// Splits a workspace that way: now, or when the canvas there closes.
+void setCanvasTiling(const PHLWORKSPACE& workspace, const SCanvasTile& tiling) {
+    std::erase_if(g_canvasNativeTiling, [](const auto& entry) { return !entry.workspace; });
+    const auto IT      = std::ranges::find_if(g_canvasNativeTiling, [&workspace](const auto& entry) { return entry.workspace.lock() == workspace; });
+    const auto MONITOR = workspace->m_monitor.lock();
+    if (IT != g_canvasNativeTiling.end())
+        IT->root = tiling;
+    else if (MONITOR && (scrollOverviewForMonitor(MONITOR) || canvasSteppedAside(MONITOR)))
+        g_canvasNativeTiling.push_back({workspace, tiling});
+    else
+        restoreCanvasTiling(workspace, tiling);
+}
+
 // Puts windows back as they were before the canvas: all of them, or only those
 // that belong on one screen when the canvas stays open on others.
 void restoreCanvasNativeLayout(const PHLMONITOR& only) {

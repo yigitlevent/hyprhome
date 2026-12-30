@@ -20,7 +20,7 @@ ifeq ($(CXX),g++)
     EXTRA_FLAGS += -fno-gnu-unique
 endif
 
-.PHONY: all clean safe-unload test-tools FORCE
+.PHONY: all restore clean safe-unload test-tools FORCE
 
 all: $(OBJECTS)
 	@mkdir -p $(dir $(OUT))
@@ -63,6 +63,29 @@ $(VPOINTER): tests/tools/vpointer.c $(VPOINTER_PROTOCOLS:%=tests/tools/%.xml)
 	    wayland-scanner private-code tests/tools/$$p.xml .build/vpointer-gen/$$p-protocol.c || exit 1; \
 	done
 	$(CC) -O2 -I.build/vpointer-gen $< $(VPOINTER_PROTOCOLS:%=.build/vpointer-gen/%-protocol.c) -lwayland-client -lxkbcommon -lm -o $@
+
+# The login restore, a program of its own.
+RESTORE = .build/hyprhome-restore
+RESTORE_OBJECTS = $(patsubst restore/%.cpp,.build/restore/%.o,$(wildcard restore/*.cpp)) .build/restore/xdg-shell.o .build/restore/viewporter.o
+PROTOCOLS = $(shell pkg-config --variable=pkgdatadir wayland-protocols)/stable
+
+restore: $(RESTORE)
+
+$(RESTORE): $(RESTORE_OBJECTS)
+	$(CXX) $^ -lwayland-client -o $@.next
+	mv -f $@.next $@
+
+.build/restore/%-client-protocol.h:
+	@mkdir -p $(dir $@)
+	wayland-scanner client-header $(PROTOCOLS)/$*/$*.xml $@
+
+.build/restore/%.o: restore/%.cpp $(wildcard restore/*.hpp) .build/restore/xdg-shell-client-protocol.h .build/restore/viewporter-client-protocol.h
+	$(CXX) -c -O2 -g -Wall -Wextra -Wno-missing-field-initializers -std=c++23 -I.build/restore $< -o $@
+
+.build/restore/xdg-shell.o .build/restore/viewporter.o: .build/restore/%.o:
+	@mkdir -p $(dir $@)
+	wayland-scanner private-code $(PROTOCOLS)/$*/$*.xml .build/restore/$*.c
+	$(CC) -c -O2 .build/restore/$*.c -o $@
 
 # Helper that install-live.sh loads to unload the running build safely.
 SAFE_UNLOAD = .build/safe-unload.so

@@ -116,6 +116,9 @@ bool shouldShowOverviewWindow(const PHLWINDOW& window) {
     if (windowIsPinned(WINDOW) && WINDOW->isFloating())
         return false;
 
+    if (isRestoreSpot(WINDOW))
+        return false;
+
     // X11 menus and tooltips belong to the screen, not the canvas.
     if (WINDOW->backend().isX11() && WINDOW->backend().traits().overrideRedirect)
         return false;
@@ -419,28 +422,30 @@ bool canvasRehomeWindow(const std::string& args) {
         return false;
     const auto& WINDOWS = Desktop::windowState()->windows();
     const auto  IT      = std::ranges::find_if(WINDOWS, [&address](const auto& w) { return w && std::format("0x{:x}", rc<uintptr_t>(w.get())) == address; });
-    const auto  WINDOW  = IT == WINDOWS.end() ? nullptr : *IT;
-    const auto  WS      = State::workspaceState()->query().numbered(Workspace::SWorkspaceNumberedID{sc<uint32_t>(id)}).run();
-    const auto  MONITOR = valid(WS) ? WS->m_monitor.lock() : nullptr;
-    if (!validMapped(WINDOW) || !WINDOW->layoutTarget() || !MONITOR || windowIsPinned(WINDOW) || WINDOW->grouping().group() || Fullscreen::controller()->isFullscreen(WINDOW))
+    return IT != WINDOWS.end() && canvasRehome(*IT, State::workspaceState()->query().numbered(Workspace::SWorkspaceNumberedID{sc<uint32_t>(id)}).run());
+}
+
+bool canvasRehome(const PHLWINDOW& window, const PHLWORKSPACE& workspace) {
+    const auto MONITOR = valid(workspace) ? workspace->m_monitor.lock() : nullptr;
+    if (!validMapped(window) || !window->layoutTarget() || !MONITOR || windowIsPinned(window) || window->grouping().group() || Fullscreen::controller()->isFullscreen(window))
         return false;
 
-    const auto ID    = WINDOW->metadata().stableID();
+    const auto ID    = window->metadata().stableID();
     const auto SAVED = g_canvasNativeLayout.find(ID);
-    const bool HOME  = SAVED != g_canvasNativeLayout.end() ? SAVED->second.workspace.lock() == WS : WINDOW->m_workspace == WS;
-    if (HOME && WINDOW->m_workspace == WS)
+    const bool HOME  = SAVED != g_canvasNativeLayout.end() ? SAVED->second.workspace.lock() == workspace : window->m_workspace == workspace;
+    if (HOME && window->m_workspace == workspace)
         return true;
-    const bool FLOATING = SAVED != g_canvasNativeLayout.end() ? SAVED->second.floating : WINDOW->layoutTarget()->floating();
+    const bool FLOATING = SAVED != g_canvasNativeLayout.end() ? SAVED->second.floating : window->layoutTarget()->floating();
 
-    g_canvasManagedTargets.erase(WINDOW->layoutTarget().get());
+    g_canvasManagedTargets.erase(window->layoutTarget().get());
     g_canvasNativeLayout.erase(ID);
     g_canvasSpatialLayout.erase(ID);
-    moveCanvasWindowToWorkspace(WINDOW, WS);
-    if (!setCanvasFloating(WINDOW, FLOATING))
+    moveCanvasWindowToWorkspace(window, workspace);
+    if (!setCanvasFloating(window, FLOATING))
         return false;
     for (const auto& overview : scrollOverviews()) {
         if (auto* canvas = canvasOf(overview); canvas && !canvas->isClosing())
-            canvas->noteWindowMovedHere(overview == scrollOverviewForMonitor(MONITOR) ? WINDOW : nullptr);
+            canvas->noteWindowMovedHere(overview == scrollOverviewForMonitor(MONITOR) ? window : nullptr);
     }
     return true;
 }

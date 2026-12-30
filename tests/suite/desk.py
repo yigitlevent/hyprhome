@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 APPS = f"{HERE}/apps"
 TOOLS = f"{ROOT}/.build"
 PLUGIN = os.environ.get("TEST_PLUGIN", f"{ROOT}/.build/dev/spatialoverview.so")
-RESTORE = os.environ.get("TEST_RESTORE", f"{ROOT}/restore/session-restore.py")
+RESTORE = os.environ.get("TEST_RESTORE", f"{ROOT}/.build/hyprhome-restore")
 RUNTIME = os.environ["XDG_RUNTIME_DIR"]
 
 # Workspace 1 is on the first of these, 2 on the second, and so on.
@@ -50,11 +50,17 @@ hl.config({ plugin = { spatialoverview = {
 
 
 class Desk:
-    def __init__(self, name, config=""):
+    def __init__(self, name, config="", files={}):
+        """config is added to the end of hyprland.lua; files ({path: text}) are
+        there, in the folder of this desktop, before it starts."""
         self.name = name
         self.dir = f"{ROOT}/.build/test/{name}"
         shutil.rmtree(self.dir, ignore_errors=True)
         os.makedirs(self.dir)
+        for path, text in files.items():
+            os.makedirs(os.path.dirname(f"{self.dir}/{path}"), exist_ok=True)
+            with open(f"{self.dir}/{path}", "w") as f:
+                f.write(text)
         self.hypr = self.kwin = None
         try:
             self._start(config)
@@ -134,8 +140,17 @@ class Desk:
             print("  !", dispatcher, "->", reply)
         return reply == "ok"
 
+    def clients(self):
+        """Every window, without the invisible ones that keep places free."""
+        return [c for c in self.query("clients") if c["class"] != "hyprhome-spot"]
+
+    def spots(self):
+        """Workspaces of the places kept free now (filled ones are parked)."""
+        return [c["workspace"]["name"] for c in self.query("clients")
+                if c["class"] == "hyprhome-spot" and not c["workspace"]["name"].startswith("special")]
+
     def windows(self):
-        return {c["class"]: c for c in self.query("clients")}
+        return {c["class"]: c for c in self.clients()}
 
     def target(self, name):
         return f"window = 'address:{self.windows()[name]['address']}'"
@@ -175,6 +190,17 @@ class Desk:
             self.focus(name)
             self.do(f'hl.dsp.layout("splitratio {ratio} exact")')
         time.sleep(.3)
+
+    # ---- the login restore
+
+    def restore(self, action, state, **settings):
+        """Start the restore program: start | save. Its session is kept in the
+        folder `state`; settings are those of hl.plugin.<name>.restore()."""
+        if settings:
+            with open(f"{RUNTIME}/hypr/{self.signature}/hyprhome-restore.json", "w") as f:
+                json.dump(settings, f)
+        return subprocess.Popen([RESTORE, action], env=dict(self.env, HYPRHOME_RESTORE_STATE=state), start_new_session=True,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     # ---- the canvas
 
