@@ -45,6 +45,8 @@ with Desk("install", "-- mine", plugin=False) as d:
     check("your own lines are still there", "-- mine" in read(lua) and read(lua).count(BLOCK) == 1, read(lua))
     check("the login restore is on, and runs", "  enabled = true,\n  -- Seconds" in read(settings) and
           wait(lambda: subprocess.run(["pgrep", "-fx", f"{data}/hyprhome/hyprhome-restore start"], capture_output=True).stdout, 5))
+    write(settings, read(settings).replace("grid_size = 80", "grid_size = 50"))
+    check("saving the settings applies them", wait(lambda: "int: 50" in d.ctl("getoption", "plugin:hyprhome:canvas:grid_size"), 5))
     d.open("a", 2)
     d.open("b", 2)
     d.canvas("open DP-1")
@@ -69,9 +71,14 @@ with Desk("install", "-- mine", plugin=False) as d:
     time.sleep(1.5)
     check("reloading takes it out, windows are fine", not loaded() and set(d.windows()) == {"a", "b"} and d.alive(), d.windows())
 
-    # ---- uninstall
+    # ---- uninstall, with hyprland.lua a link into a folder of dotfiles
+    write(f"{d.dir}/dotfiles/hyprland.lua", before)
+    os.remove(lua)
+    os.symlink(f"{d.dir}/dotfiles/hyprland.lua", lua)
+    d.ctl("reload")
     ok, said = install("--no-restore")
     check("installing again works", ok and loaded() and "  enabled = false," in read(settings), said)
+    check("and the link is still one", os.path.islink(lua) and not d.ctl("configerrors"), d.ctl("configerrors"))
     ok, said = install("--uninstall")
     check("uninstalling keeps the settings only", ok and read(lua) == before and os.path.exists(settings) and not os.path.exists(f"{data}/hyprhome"), said)
     ok, said = install("--no-restore", env=outside)

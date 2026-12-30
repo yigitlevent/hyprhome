@@ -73,8 +73,10 @@ start_backup() {
 # Should anything go wrong half way.
 trap 'code=$?; ((code == 0)) || [[ -z $backup ]] || printf "To undo what was changed so far: %s --go-back\n" "$0" >&2' EXIT
 
-# Remember a path before touching it.
+# Remember a path before touching it. Of a linked file, what it points to: that
+# is what changes.
 keep() {
+  [[ ! -L $1 || ! -f $1 ]] || set -- "$(realpath -- "$1")"
   grep -qxF -- "$1" "$backup/changed" "$backup/created" && return 0
   if [[ -e $1 || -L $1 ]]; then
     mkdir -p "$backup/files$(dirname -- "$1")"
@@ -133,12 +135,14 @@ PY
 
 # Puts the hyprhome lines where Phantomat's were, or at the end.
 write_block() {
-  python3 - "$hyprland_lua" "$old_begin" "$old_end" "$begin" "$end" "$plugin" "$settings" <<'PY'
+  python3 - "$hyprland_lua" "$old_begin" "$old_end" "$begin" "$end" "$plugin" "$config_dir" <<'PY'
 import json, sys
-path, old_begin, old_end, begin, end, plugin, settings = sys.argv[1:]
+path, old_begin, old_end, begin, end, plugin, config_dir = sys.argv[1:]
 quoted = lambda s: json.dumps(s, ensure_ascii=False)
 block = [begin, "-- Written by hyprhome's install.sh, which also removes it (--uninstall).",
-         f"hl.plugin.load({quoted(plugin)})", f"dofile({quoted(settings)})", end]
+         f"hl.plugin.load({quoted(plugin)})",
+         "-- Your settings, hyprhome.lua. With require, Hyprland uses them as soon as you save.",
+         f"package.path = {quoted(config_dir + '/?.lua;')} .. package.path", 'require("hyprhome")', end]
 with open(path) as f:
     lines = f.read().split("\n")
 stripped = [l.strip() for l in lines]
@@ -273,7 +277,7 @@ install_all() {
     fi
   fi
   if [[ $want_restore == yes ]]; then
-    sed -i '/^hl\.plugin\.hyprhome\.restore({/,/^})/s/^  enabled = false,/  enabled = true,/' "$settings"
+    sed -i --follow-symlinks '/^hl\.plugin\.hyprhome\.restore({/,/^})/s/^  enabled = false,/  enabled = true,/' "$settings"
     if sed -n '/^hl\.plugin\.hyprhome\.restore({/,/^})/p' "$settings" | grep -q '^  enabled = true,'; then
       note "the login restore is on"
     else
