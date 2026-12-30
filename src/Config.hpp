@@ -18,17 +18,6 @@ using TGestureKeyword   = Hyprlang::CParseResult (*)(const char* LHS, const char
 using TGestureRegistrar   = SDispatchResult (*)(size_t fingerCount, const std::string& direction, const std::string& action, const std::string& mods, float deltaScale,
                                                 bool disableInhibit);
 
-enum class ELayout {
-    VERTICAL,
-    HORIZONTAL,
-    GRID,
-};
-
-enum class EScrollAction {
-    WORKSPACE,
-    COLUMN,
-};
-
 void registerDispatcher(const std::string& name, TDispatcher dispatcher);
 void registerGesture(TGestureRegistrar gestureRegistrar, TGestureKeyword gestureKeyword);
 void registerConfig();
@@ -85,11 +74,6 @@ void setValue(const std::string& name, const T& value) {
 }
 
 int           getGestureDistance();
-float         getScale();
-int           getWorkspaceGap();
-ELayout       getLayout();
-int           getGridColumns();
-float         getGridStagger();
 float         getPanSensitivity();
 bool          getAnimationEnabled();
 float         getAnimationSpeed();
@@ -100,19 +84,6 @@ float         getBarrelEdgeScale();
 float         getBarrelFeather();
 float         getBarrelTransitionPower();
 std::string   getBarrelShaderPath();
-bool          getWorkspaceOutlineEnabled();
-int           getWorkspaceOutlineWidth();
-int           getWorkspaceOutlineDropWidth();
-int           getWorkspaceOutlineRounding();
-float         getWorkspaceOutlineOpacity();
-float         getWorkspaceOutlineActiveOpacity();
-float         getWorkspaceOutlineDropOpacity();
-float         getWorkspaceOutlineDropFillOpacity();
-bool          getCanvasEnabled();
-bool          getCanvasDesktopMode();
-bool          getCanvasPersistent();
-bool          getCanvasLinkedScreens();
-bool          getCanvasPlaces();
 float         getCanvasInitialZoom();
 float         getCanvasMinZoom();
 float         getCanvasMaxZoom();
@@ -145,8 +116,6 @@ float         getCanvasViewportBorderOpacity();
 float         getCanvasViewportOutsideOpacity();
 bool          getCanvasFloatOnDrag();
 bool          getCanvasAllowWindowOverflow();
-bool          getCanvasSnapViewportOnPan();
-bool          getCanvasCommitViewportOnClose();
 bool          getCanvasSnapEnabled();
 int           getCanvasSnapSize();
 bool          getChromeAnimationEnabled();
@@ -157,22 +126,14 @@ float         getChromeBottomTravel();
 float         getChromeTopScale();
 float         getChromeBottomScale();
 float         getChromeOpacity();
-int           getScrollEventDelay();
 bool          getLeftHanded();
 int           getDragMode();
 int           getDragThreshold();
 float         getTouchpadScrollFactor();
 float         getMouseScrollFactor();
-EScrollAction getVerticalScrollAction(ELayout layout);
-EScrollAction getHorizontalScrollAction(ELayout layout);
 int           getWallpaperMode();
 bool          getBlur();
 float         getBlurStrength();
-::Config::CCssGapData getCssGapData(const std::string& name);
-int          getShadowEnabled();
-int          getShadowRange();
-int          getShadowRenderPower();
-std::optional<::Config::CGradientValueData> getShadowColor();
 bool          getNavigatorEnabled();
 bool          getNavigatorLabels();
 float         getNavigatorDimUnmatched();

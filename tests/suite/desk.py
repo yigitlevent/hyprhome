@@ -43,7 +43,6 @@ hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
 # One canvas per screen, as described in the README.
 CANVAS = """
 hl.config({ plugin = { spatialoverview = {
-  canvas = { linked_screens = false, persistent = false },
   distortion = { enabled = false },
   navigator = { pointer = false },
 } } })

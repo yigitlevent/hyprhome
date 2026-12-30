@@ -376,7 +376,7 @@ namespace SpatialOverview::Hud {
             static const SHelpSection MOUSE{"Mouse", {{"Click", "Go to window"}, {"Drag", "Move or pan"}, {"Wheel", "Zoom"}, {"Minimap", "Jump"}}};
             static const std::vector<SHelpSection> WITHPLACES{FIND, PLACES, MOUSE};
             static const std::vector<SHelpSection> WITHOUT{FIND, MOUSE};
-            return ScrollOverview::Config::getCanvasPlaces() ? WITHPLACES : WITHOUT;
+            return false ? WITHPLACES : WITHOUT;
         }
 
         const std::vector<SHelpSection>& helpRight() {
@@ -942,8 +942,6 @@ namespace SpatialOverview::Hud {
         std::vector<SBlock> blocks(3);
 
         blocks[0].lines.push_back({ui("Phantomat  //  Canvas"), THEME.textDim});
-        if (!view.experiment.empty())
-            blocks[0].lines.push_back({ui("[ Exp  //  ") + caseMarkup(view.experiment) + " ]", THEME.accent});
 
         blocks[1].right = true;
         blocks[1].lines.push_back({ui(std::format("Zoom {:03d}%  //  {:02d} windows  //  ", sc<int>(std::round(view.zoom * 100.F)), TOTAL)) + caseMarkup(view.monitorName),

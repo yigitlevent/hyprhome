@@ -50,10 +50,10 @@ SDispatcher* findDispatcher(const std::string_view name) {
     static SDispatcher registrations[] = {
         {
             .name            = "overview",
-            .argPattern      = std::regex{R"(^(select|(toggle|on|open|enable|off|close|disable)([ \t]+(all|[^ \t"\\]+))?)$)"},
+            .argPattern      = std::regex{R"(^(toggle|on|open|enable|off|close|disable)([ \t]+(all|[^ \t"\\]+))?$)"},
             .defaultArg      = "toggle",
             .typeArgError    = "expected an optional string argument; did you forget quotes around it?",
-            .invalidArgError = "expected select or toggle/open/close [monitor|all] (aliases: on, enable, off, disable)",
+            .invalidArgError = "expected toggle/open/close [monitor|all] (aliases: on, enable, off, disable)",
             .luaFunction     = [](lua_State* L) { return dispatcherFactoryLua(L, "overview"); },
         },
         {
@@ -72,9 +72,9 @@ SDispatcher* findDispatcher(const std::string_view name) {
         },
         {
             .name            = "canvas",
-            .argPattern      = std::regex{R"(^((place|viewport)[ \t]+-?[0-9]+[ \t]+-?[0-9]+|area[ \t]+[1-9][0-9]*|send[ \t]+[1-9][0-9]*([ \t]+stay)?|rehome[ \t]+0x[0-9a-f]+[ \t]+[1-9][0-9]*|go[ \t]+([1-9][0-9]*|next|prev|back)|refresh|arrange|scatter|land|back|frame|undo|redo|fit|summon|tune|fill|pin|noop|search([ \t]+[^"\\]+)?|zoom[ \t]+(in|out)|(pan|nudge)[ \t]+(left|right|up|down)|native|maximize|fullscreen|restore|experiment[ \t]+(baseline|landing|labels|alttab|areas|quiet|persist|depth|lens|all|next|prev|status)|alttab[ \t]+(next|prev)|switch[ \t]+(next|prev))$)"},
+            .argPattern      = std::regex{R"(^((place|viewport)[ \t]+-?[0-9]+[ \t]+-?[0-9]+|area[ \t]+[1-9][0-9]*|send[ \t]+[1-9][0-9]*([ \t]+stay)?|rehome[ \t]+0x[0-9a-f]+[ \t]+[1-9][0-9]*|go[ \t]+([1-9][0-9]*|next|prev|back)|refresh|arrange|scatter|land|back|frame|undo|redo|fit|summon|tune|fill|pin|noop|search([ \t]+[^"\\]+)?|zoom[ \t]+(in|out)|(pan|nudge)[ \t]+(left|right|up|down)|native|maximize|fullscreen|restore|switch[ \t]+(next|prev))$)"},
             .typeArgError    = "expected a string argument",
-            .invalidArgError = "expected: search [text] | tune | fill | pin | noop | fit | summon | zoom in|out | pan/nudge left|right|up|down | undo | redo | arrange | scatter | land | back | frame | place <column> <row> | viewport <x> <y> | area <id> | go <place>|next|prev|back | send <place> [stay] | rehome <address> <workspace> | refresh | native | maximize | fullscreen | restore | experiment <name> | alttab next|prev | switch next|prev",
+            .invalidArgError = "expected: search [text] | tune | fill | pin | noop | fit | summon | zoom in|out | pan/nudge left|right|up|down | undo | redo | arrange | scatter | land | back | frame | place <column> <row> | viewport <x> <y> | area <id> | go <place>|next|prev|back | send <place> [stay] | rehome <address> <workspace> | refresh | native | maximize | fullscreen | restore | switch next|prev",
             .luaFunction     = [](lua_State* L) { return dispatcherFactoryLua(L, "canvas"); },
         },
     };
@@ -289,17 +289,6 @@ static void registerConfigValues() {
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CIntValue>("plugin:spatialoverview:gesture_distance", "gesture distance in pixels", 200, SIntValueOptions{.min = 1}));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CFloatValue>("plugin:spatialoverview:scale", "overview scale", 0.36F, SFloatValueOptions{.min = 0.1F, .max = 0.9F}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CIntValue>("plugin:spatialoverview:workspace_gap", "gap between overview workspaces", 28, SIntValueOptions{.min = 0}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CStringValue>("plugin:spatialoverview:layout", "overview layout", Hyprlang::STRING{"grid"}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CIntValue>("plugin:spatialoverview:grid:columns", "number of workspace columns", 3, SIntValueOptions{.min = 1, .max = 12}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CFloatValue>("plugin:spatialoverview:grid:stagger", "alternating row offset as a fraction of tile width", 0.12F,
-                                                          SFloatValueOptions{.min = -0.5F, .max = 0.5F}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CFloatValue>("plugin:spatialoverview:input:pan_sensitivity", "free camera drag sensitivity", 1.F,
                                                           SFloatValueOptions{.min = 0.05F, .max = 5.F}));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
@@ -324,39 +313,6 @@ static void registerConfigValues() {
                                                           SFloatValueOptions{.min = 0.25F, .max = 4.F}));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CStringValue>("plugin:spatialoverview:distortion:shader_path", "lens shader file; empty uses the one built into the plugin", Hyprlang::STRING{""}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CBoolValue>("plugin:spatialoverview:workspace_outline:enabled", "draw workspace card outlines", true));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CIntValue>("plugin:spatialoverview:workspace_outline:width", "workspace outline width", 2,
-                                                        SIntValueOptions{.min = 1, .max = 12}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CIntValue>("plugin:spatialoverview:workspace_outline:drop_width", "workspace drop-target outline width", 4,
-                                                        SIntValueOptions{.min = 1, .max = 16}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CIntValue>("plugin:spatialoverview:workspace_outline:rounding", "workspace outline corner radius", 14,
-                                                        SIntValueOptions{.min = 0, .max = 64}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CFloatValue>("plugin:spatialoverview:workspace_outline:opacity", "inactive workspace outline opacity", 0.34F,
-                                                          SFloatValueOptions{.min = 0.F, .max = 1.F}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CFloatValue>("plugin:spatialoverview:workspace_outline:active_opacity", "active workspace outline opacity", 0.82F,
-                                                          SFloatValueOptions{.min = 0.F, .max = 1.F}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CFloatValue>("plugin:spatialoverview:workspace_outline:drop_opacity", "drop-target outline opacity", 1.F,
-                                                          SFloatValueOptions{.min = 0.F, .max = 1.F}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CFloatValue>("plugin:spatialoverview:workspace_outline:drop_fill_opacity", "drop-target fill opacity", 0.12F,
-                                                          SFloatValueOptions{.min = 0.F, .max = 0.5F}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CBoolValue>("plugin:spatialoverview:canvas:enabled", "enable continuous canvas presentation", true));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CBoolValue>("plugin:spatialoverview:canvas:desktop_mode", "render one shared window canvas instead of workspace cards", false));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CBoolValue>("plugin:spatialoverview:canvas:persistent", "keep the canvas renderer active at normal zoom", false));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CBoolValue>("plugin:spatialoverview:canvas:linked_screens", "screens show adjacent parts of the canvas and move together, like one wide desk", true));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CBoolValue>("plugin:spatialoverview:canvas:places", "workspace keys go to places on the canvas (experimental); off, they do nothing on the canvas", false));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CFloatValue>("plugin:spatialoverview:canvas:initial_zoom", "initial shared-canvas camera zoom", 0.72F,
                                                           SFloatValueOptions{.min = 0.01F, .max = 2.F}));
@@ -446,15 +402,7 @@ static void registerConfigValues() {
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CBoolValue>("plugin:spatialoverview:canvas:allow_window_overflow", "allow canvas windows beyond the workspace footprint", true));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CBoolValue>("plugin:spatialoverview:canvas:snap_viewport_on_pan", "select the workspace nearest the viewport after panning", true));
-    HyprlandAPI::addConfigValueV2(
-        SCROLLOVERVIEW_HANDLE,
-        makeShared<CBoolValue>("plugin:spatialoverview:canvas:commit_viewport_on_close", "make the freely panned viewport the normal desktop view when overview closes", true));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CBoolValue>("plugin:spatialoverview:canvas:snap_enabled", "snap canvas window positions to the world grid", true));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CIntValue>("plugin:spatialoverview:canvas:snap_size", "canvas window position snap interval", 40,
-                                                        SIntValueOptions{.min = 1, .max = 512}));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CBoolValue>("plugin:spatialoverview:chrome_animation:enabled", "animate desktop chrome out of canvas mode", true));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
@@ -477,8 +425,6 @@ static void registerConfigValues() {
                                   makeShared<CFloatValue>("plugin:spatialoverview:chrome_animation:opacity", "desktop chrome opacity at full overview", 0.F,
                                                           SFloatValueOptions{.min = 0.F, .max = 1.F}));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CIntValue>("plugin:spatialoverview:input:scroll_event_delay", "minimum delay (ms) between discrete scroll steps (wheel workspace nav and trackpad focus stepping)", 200, SIntValueOptions{.min = 0}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CFloatValue>("plugin:spatialoverview:input:touchpad_scroll_factor", "overview touchpad scroll factor", 1.F,
                                                           SFloatValueOptions{.min = 0.F}));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
@@ -487,9 +433,6 @@ static void registerConfigValues() {
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CIntValue>("plugin:spatialoverview:input:left_handed", "overview left handed mouse buttons, 2 follows input:left_handed", 2,
                                                         SIntValueOptions{.min = 0, .max = 2}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CIntValue>("plugin:spatialoverview:input:scrolling_mode", "overview mouse wheel behavior", 0,
-                                                        SIntValueOptions{.min = 0, .max = 3}));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CIntValue>("plugin:spatialoverview:input:drag_mode", "overview mouse drag behavior", 0,
                                                         SIntValueOptions{.min = 0, .max = 1}));
@@ -502,14 +445,6 @@ static void registerConfigValues() {
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CFloatValue>("plugin:spatialoverview:blur_strength", "navigation-mode wallpaper blur blend", 0.7F,
                                                           SFloatValueOptions{.min = 0.F, .max = 1.F}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CBoolValue>("plugin:spatialoverview:shadow:enabled", "draw a shadow around each workspace card", false));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CIntValue>("plugin:spatialoverview:shadow:range", "workspace card shadow range", -1));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CIntValue>("plugin:spatialoverview:shadow:render_power", "workspace card shadow render power", -1));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CGradientValue>("plugin:spatialoverview:shadow:color", "workspace card shadow color", -1));
 
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CBoolValue>("plugin:spatialoverview:navigator:enabled", "type-to-search palette in the zoomed-out canvas", true));
@@ -522,10 +457,6 @@ static void registerConfigValues() {
                                   makeShared<CBoolValue>("plugin:spatialoverview:navigator:pointer", "in the zoomed-out canvas, click goes to a window, drag moves it or pans, wheel zooms", true));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CStringValue>("plugin:spatialoverview:navigator:accent", "HUD accent color (#rrggbb), or auto to follow the active border", Hyprlang::STRING{"#ff6b1a"}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CStringValue>("plugin:spatialoverview:navigator:highlight", "unused; matches take the accent (kept so older configs load)", Hyprlang::STRING{""}));
-    HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
-                                  makeShared<CStringValue>("plugin:spatialoverview:navigator:font", "unused; the HUD is set in mono_font (kept so older configs load)", Hyprlang::STRING{""}));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
                                   makeShared<CStringValue>("plugin:spatialoverview:navigator:mono_font", "HUD readout font", Hyprlang::STRING{"JetBrainsMono Nerd Font"}));
     HyprlandAPI::addConfigValueV2(SCROLLOVERVIEW_HANDLE,
@@ -542,31 +473,6 @@ void registerConfig() {
 
 int getGestureDistance() {
     return std::max<int>(1, getValue<int>("plugin:spatialoverview:gesture_distance"));
-}
-
-float getScale() {
-    return std::clamp(getValue<float>("plugin:spatialoverview:scale"), 0.1F, 0.9F);
-}
-
-int getWorkspaceGap() {
-    return std::max<int>(0, getValue<int>("plugin:spatialoverview:workspace_gap"));
-}
-
-ELayout getLayout() {
-    const auto LAYOUT = getValue<std::string>("plugin:spatialoverview:layout");
-    if (LAYOUT == "horizontal")
-        return ELayout::HORIZONTAL;
-    if (LAYOUT == "vertical")
-        return ELayout::VERTICAL;
-    return ELayout::GRID;
-}
-
-int getGridColumns() {
-    return std::clamp(getValue<int>("plugin:spatialoverview:grid:columns"), 1, 12);
-}
-
-float getGridStagger() {
-    return std::clamp(getValue<float>("plugin:spatialoverview:grid:stagger"), -0.5F, 0.5F);
 }
 
 float getPanSensitivity() {
@@ -607,58 +513,6 @@ float getBarrelTransitionPower() {
 
 std::string getBarrelShaderPath() {
     return getValue<std::string>("plugin:spatialoverview:distortion:shader_path");
-}
-
-bool getWorkspaceOutlineEnabled() {
-    return getValue<bool>("plugin:spatialoverview:workspace_outline:enabled");
-}
-
-int getWorkspaceOutlineWidth() {
-    return std::clamp(getValue<int>("plugin:spatialoverview:workspace_outline:width"), 1, 12);
-}
-
-int getWorkspaceOutlineDropWidth() {
-    return std::clamp(getValue<int>("plugin:spatialoverview:workspace_outline:drop_width"), 1, 16);
-}
-
-int getWorkspaceOutlineRounding() {
-    return std::clamp(getValue<int>("plugin:spatialoverview:workspace_outline:rounding"), 0, 64);
-}
-
-float getWorkspaceOutlineOpacity() {
-    return std::clamp(getValue<float>("plugin:spatialoverview:workspace_outline:opacity"), 0.F, 1.F);
-}
-
-float getWorkspaceOutlineActiveOpacity() {
-    return std::clamp(getValue<float>("plugin:spatialoverview:workspace_outline:active_opacity"), 0.F, 1.F);
-}
-
-float getWorkspaceOutlineDropOpacity() {
-    return std::clamp(getValue<float>("plugin:spatialoverview:workspace_outline:drop_opacity"), 0.F, 1.F);
-}
-
-float getWorkspaceOutlineDropFillOpacity() {
-    return std::clamp(getValue<float>("plugin:spatialoverview:workspace_outline:drop_fill_opacity"), 0.F, 0.5F);
-}
-
-bool getCanvasEnabled() {
-    return getValue<bool>("plugin:spatialoverview:canvas:enabled");
-}
-
-bool getCanvasDesktopMode() {
-    return getValue<bool>("plugin:spatialoverview:canvas:desktop_mode");
-}
-
-bool getCanvasPlaces() {
-    return getValue<bool>("plugin:spatialoverview:canvas:places");
-}
-
-bool getCanvasLinkedScreens() {
-    return getValue<bool>("plugin:spatialoverview:canvas:linked_screens");
-}
-
-bool getCanvasPersistent() {
-    return getValue<bool>("plugin:spatialoverview:canvas:persistent");
 }
 
 float getCanvasInitialZoom() {
@@ -789,22 +643,12 @@ bool getCanvasAllowWindowOverflow() {
     return getValue<bool>("plugin:spatialoverview:canvas:allow_window_overflow");
 }
 
-bool getCanvasSnapViewportOnPan() {
-    return getValue<bool>("plugin:spatialoverview:canvas:snap_viewport_on_pan");
-}
-
-bool getCanvasCommitViewportOnClose() {
-    return getValue<bool>("plugin:spatialoverview:canvas:commit_viewport_on_close");
-}
-
 bool getCanvasSnapEnabled() {
     return getValue<bool>("plugin:spatialoverview:canvas:snap_enabled");
 }
 
 int getCanvasSnapSize() {
-    // Grid rendering and window placement share one world-space lattice. Keep
-    // accepting the old snap_size key for config compatibility, but never let
-    // it diverge from the dots/lines the user can actually see.
+    // Windows snap to the grid that is drawn.
     return getCanvasGridSize();
 }
 
@@ -868,30 +712,6 @@ float getMouseScrollFactor() {
         std::max<float>(0.F, getValue<float>("input:scroll_factor"));
 }
 
-static EScrollAction defaultVerticalScrollAction(ELayout layout) {
-    return layout == ELayout::HORIZONTAL ? EScrollAction::COLUMN : EScrollAction::WORKSPACE;
-}
-
-EScrollAction getVerticalScrollAction(ELayout layout) {
-    const auto MODE = std::clamp(getValue<int>("plugin:spatialoverview:input:scrolling_mode"), 0, 3);
-
-    switch (MODE) {
-        case 1: return defaultVerticalScrollAction(layout) == EScrollAction::WORKSPACE ? EScrollAction::COLUMN : EScrollAction::WORKSPACE;
-        case 2: return EScrollAction::WORKSPACE;
-        case 3: return EScrollAction::COLUMN;
-        case 0:
-        default: return defaultVerticalScrollAction(layout);
-    }
-}
-
-EScrollAction getHorizontalScrollAction(ELayout layout) {
-    return getVerticalScrollAction(layout) == EScrollAction::WORKSPACE ? EScrollAction::COLUMN : EScrollAction::WORKSPACE;
-}
-
-int getScrollEventDelay() {
-    return std::max<int>(0, getValue<int>("plugin:spatialoverview:input:scroll_event_delay"));
-}
-
 int getWallpaperMode() {
     return std::clamp<int>(getValue<int>("plugin:spatialoverview:wallpaper"), 0, 2);
 }
@@ -902,39 +722,6 @@ bool getBlur() {
 
 float getBlurStrength() {
     return std::clamp(getValue<float>("plugin:spatialoverview:blur_strength"), 0.F, 1.F);
-}
-
-::Config::CCssGapData getCssGapData(const std::string& name) {
-    auto& VALUE = valueRef<::Config::IComplexConfigValue>(name);
-    if (!VALUE.good())
-        return {};
-
-    auto* const GAPS = dc<::Config::CCssGapData*>(VALUE.ptr());
-    if (!GAPS)
-        return {};
-
-    return *GAPS;
-}
-
-int getShadowEnabled() {
-    return getValue<bool>("plugin:spatialoverview:shadow:enabled") ? 1 : 0;
-}
-
-int getShadowRange() {
-    return getValue<int>("plugin:spatialoverview:shadow:range");
-}
-
-int getShadowRenderPower() {
-    return getValue<int>("plugin:spatialoverview:shadow:render_power");
-}
-
-std::optional<::Config::CGradientValueData> getShadowColor() {
-    constexpr auto NAME = "plugin:spatialoverview:shadow:color";
-
-    if (!::Config::mgr()->getConfigValue(NAME).setByUser)
-        return std::nullopt;
-
-    return getValue<::Config::CGradientValueData>(NAME);
 }
 
 bool getNavigatorEnabled() {

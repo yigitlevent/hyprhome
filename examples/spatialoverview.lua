@@ -28,22 +28,12 @@ end
 hl.config({
   plugin = {
     spatialoverview = {
-      -- Camera / tile geometry
-      layout = "grid",
-      scale = 0.36,
-      workspace_gap = 0,
-      grid = {
-        columns = 3,
-        stagger = 0.0,
-      },
-
       -- Input. Middle-drag pans the world; click selects; dragging into empty
       -- grid territory places a floating window without creating a workspace.
       input = {
         pan_sensitivity = 1.0,
         drag_threshold = 10,
         touchpad_scroll_factor = 1.0,
-        scroll_event_delay = 160,
       },
 
       -- Motion. Edit the `spatialOverviewEase` control points below to shape
@@ -68,21 +58,7 @@ hl.config({
         chromatic = 0.0,        -- red/blue fringe toward the edges
       },
 
-      workspace_outline = {
-        enabled = false,
-        width = 2,
-        drop_width = 4,
-        rounding = 14,
-        opacity = 0.34,
-        active_opacity = 0.82,
-        drop_opacity = 1.0,
-        drop_fill_opacity = 0.12,
-      },
-
       canvas = {
-        enabled = true,
-        desktop_mode = true,
-        persistent = true,
         initial_zoom = 0.72,
         min_zoom = 0.05,
         max_zoom = 2.5,
@@ -115,8 +91,6 @@ hl.config({
         viewport_outside_opacity = 0.26,
         float_on_drag = true,
         allow_window_overflow = true,
-        snap_viewport_on_pan = true,
-        commit_viewport_on_close = true,
         snap_enabled = true,
         remember_layout = true, -- windows keep their spots across restarts
       },
@@ -176,10 +150,6 @@ hl.config({
       wallpaper = 0,
       blur = false,
       blur_strength = 0.7,
-      shadow = {
-        enabled = false,
-        range = 36,
-      },
     },
   },
 })

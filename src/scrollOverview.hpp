@@ -18,7 +18,6 @@
 #include <vector>
 
 #include "Config.hpp"
-#include "DropIndicator.hpp"
 #include "IOverview.hpp"
 
 class CMonitor;
@@ -51,7 +50,6 @@ class CScrollOverview : public IOverview {
     void         close() override;
     bool         isClosing() const override;
     void         reopen() override;
-    void         selectHoveredWorkspace() override;
     bool         moveSelection(const std::string& direction) override;
     bool         windowDispatcherAction(const std::string& action) override;
     bool         placeWindowOnCanvasCell(int x, int y);
@@ -61,16 +59,13 @@ class CScrollOverview : public IOverview {
     const std::string& canvasPlacementError() const;
     float        overviewProgress() const;
     float        distortionProgress() const;
-    bool         isCanvasDesktop() const;
-    bool         isPersistentCanvas() const;
-    bool         isCanvasNavigationActive() const;
-    void         toggleCanvasNavigation();
     void         refreshCanvasSettings();
     bool         flightDeckAction(const std::string& action);
-    bool         canvasPlaceAction(const std::string& action);
     bool         tunerKeyAction(uint32_t keysym, Input::ModifierMask mods, const std::string& text);
     bool         navigatorKeyAction(uint32_t keysym, Input::ModifierMask mods, const std::string& text, bool repeat);
     bool         openNavigator(const std::string& query = {});
+    void         rememberCamera();
+    void         endSearch();
     void         landOnWindow(PHLWINDOW window);
     void         summonWindow(PHLWINDOW window);
     void         revertAllNavigation();
@@ -82,17 +77,12 @@ class CScrollOverview : public IOverview {
     bool         switchWindow(int direction);
     void         revealSwitcher();
     void         finishSwitcher(bool cancel = false);
-    bool         cycleAltTab(int direction);
     void         noteCanvasLayoutChanged();
     void         noteWindowMovedHere(const PHLWINDOW& window); // null: one moved elsewhere
     Vector2D     restingCameraOffset() const;
     void         warpCameraOffset(const Vector2D& offset);
     bool         followCanvasWindow(PHLWINDOW window, bool syncFocus, bool animate = true);
-    void         saveSharedCanvasLayout();
-    void         loadSharedCanvasLayout();
     void         checkpointCanvas();
-    Vector2D     navigationReturnOffset{};
-    bool         hasNavigationReturn = false;
 
     void         fullRender() override;
     void         syncAnimationConfig() override;
@@ -119,12 +109,6 @@ class CScrollOverview : public IOverview {
     // At 100%, where windows are drawn 1:1.
     bool                canvasAtRestZoom() const;
     float               canvasZoom() const;
-    void                followLinkedCamera();
-    // Take `leader`'s camera from now on (its own camera change is not a lead).
-    void                followLinkedLeader(const CScrollOverview* leader);
-    // Go on to where `from` (a leader going away) was heading.
-    void                inheritLinkedCamera(const CScrollOverview* from);
-    void                syncCanvasWindowScreens();
     void                canvasClaimX11Window(const PHLWINDOW& window);
     // A client asked to be moved (or resized from an edge) by its own
     // title bar; run the canvas's drag with the button the app was pressed with.
@@ -139,9 +123,7 @@ class CScrollOverview : public IOverview {
     void   rebuildWorkspaceImages();
     void   seedRememberedSelections();
     void   redrawAll(bool forcelowres = false);
-    void   onWorkspaceChange();
     void   renderGlobalWallpaper(PHLMONITOR monitor, const Time::steady_tp& now);
-    void   renderWallpaperLayers(PHLMONITOR monitor, const CBox& workspaceBox, float renderScale, const Time::steady_tp& now, float alpha = 1.F);
     // Parallax: the wallpaper as a far layer, shifted by a fraction of the
     // camera's movement and scaled with the zoom. Inactive leaves it untouched.
     struct SBackdropTransform {
@@ -154,20 +136,10 @@ class CScrollOverview : public IOverview {
     void   renderBackdropTiled(PHLMONITOR monitor, const SP<Render::ITexture>& texture, float alpha, const SBackdropTransform& transform);
     void   updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperMode, const Time::steady_tp& now);
     void   renderBackdropBlurCache(PHLMONITOR monitor, float alpha, const SBackdropTransform& transform);
-    void   renderWorkspaceBackground(PHLMONITOR monitor, size_t workspaceIdx, size_t activeIdx, float workspacePitch, float renderScale, int wallpaperMode, const Time::steady_tp& now);
-    void   renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceIdx, size_t activeIdx, float workspacePitch, float renderScale, int wallpaperMode, const Time::steady_tp& now);
-    void   renderWorkspaceOutline(PHLMONITOR monitor, size_t workspaceIdx, size_t activeIdx, float workspacePitch, float renderScale);
     void   renderCanvasBackgroundDim(PHLMONITOR monitor);
-    void   renderCanvasGrid(PHLMONITOR monitor, size_t activeIdx, float workspacePitch, float renderScale);
+    void   renderCanvasGrid(PHLMONITOR monitor, float renderScale);
     void   renderCanvasMinimap(PHLMONITOR monitor);
-    void   renderExperimentChrome(PHLMONITOR monitor);
-    bool   handleExperimentKey(uint32_t keysym, Input::ModifierMask mods);
-    bool   handleExperimentClick(uint32_t button, uint32_t state, const Vector2D& rawLocal);
-    void   updateExperimentDrag();
-    bool   jumpCanvasMinimap(const Vector2D& rawLocal);
     CBox   currentCanvasViewportWorld() const;
-    void   commitLanding();
-    void   revertNavigation();
     bool   handleNavigatorKey(const IKeyboard::SKeyEvent& event, uint32_t keysym, Input::ModifierMask mods);
     void   followNavigatorSelection();
     bool   navigatorOwnsPointer() const;
@@ -182,44 +154,23 @@ class CScrollOverview : public IOverview {
     void   renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW window, const CBox& windowBox);
     void   renderNavigatorReticle(PHLMONITOR monitor, const Time::steady_tp& now);
     void   renderNavigatorHud(PHLMONITOR monitor);
+    bool   jumpCanvasMinimap(const Vector2D& rawLocal);
     CBox   canvasArrangeButtonBox() const;
     void   renderCanvasViewport(PHLMONITOR monitor, float renderScale);
     void   renderCanvasDesktopScene(PHLMONITOR monitor, float renderScale, const Time::steady_tp& now);
     void   renderChromeLayers(PHLMONITOR monitor, const Time::steady_tp& now);
-    bool   hasVisiblePrecomputedBlurWindow(PHLMONITOR monitor, size_t activeIdx, float workspacePitch, float renderScale) const;
     void   renderWindowLive(PHLMONITOR monitor, PHLWINDOW window, const CBox& windowBox, float renderScale, const Time::steady_tp& now, const CBox* workspaceBox = nullptr,
                              bool dragged = false);
-    void   renderDraggedWindow(PHLMONITOR monitor, size_t activeIdx, float workspacePitch, float renderScale, const Time::steady_tp& now);
-    void   renderPinnedFloatingWindows(PHLMONITOR monitor, float overviewScale, const Time::steady_tp& now);
-    void   moveViewportWorkspace(bool up);
-    void   moveViewportWorkspaceTo(size_t targetIndex);
-    void   trackpadSwipeLayout(const PHLWORKSPACE target, const double delta);
-    void   trackpadSwipeWorkspace(const double delta);
-    void   finishWorkspaceScrollFollow();
-    double trackpadWorkspaceScrollOffset(PHLMONITOR monitor, float renderScale);
-    bool   scrollStepAllowed(uint32_t timeMs);
-    bool   selectOverviewWindow(PHLWINDOW window, size_t workspaceIdx, bool syncFocus = false);
+    void   renderDraggedWindow(PHLMONITOR monitor, float renderScale, const Time::steady_tp& now);
+    bool   selectOverviewWindow(PHLWINDOW window, bool syncFocus = false);
     bool   selectWindowAtOverviewCursor(bool syncFocus = false);
     PHLWINDOW windowClosestToWorkspaceCenter(size_t workspaceIdx) const;
     void   rememberSelection(PHLWINDOW window);
     void   syncSelectionToViewport();
     void   syncFocusedSelection();
-    size_t dragWorkspaceIndex(PHLWINDOW window) const;
-    void   updateWorkspaceOverflow();
-    CBox   workspaceOverviewVisibleBox(size_t workspaceIdx, const CBox& workspaceBox, float renderScale, PHLMONITOR monitor) const;
-    float      workspaceOverviewAxisOffset(size_t workspaceIdx, size_t activeIdx, float workspacePitch) const;
-    Vector2D   workspaceOverviewOffset(size_t workspaceIdx, size_t activeIdx, float workspacePitch) const;
-    float      workspaceOverviewLogicalOffset(size_t workspaceIdx, size_t activeIdx, float workspacePitch) const;
-    Vector2D   workspaceOverviewLogicalVectorOffset(size_t workspaceIdx, size_t activeIdx, float workspacePitch) const;
-    float      workspaceOverviewAlpha(size_t workspaceIdx) const;
-    PHLWINDOW windowAtOverviewPoint(const Vector2D& point, size_t* workspaceIdx = nullptr) const;
-    PHLWINDOW windowAtOverviewCursor(size_t* workspaceIdx = nullptr);
-    PHLWINDOW windowAtOverviewCursorOnWorkspace(size_t workspaceIdx, const PHLWINDOW& ignoredWindow = nullptr, CBox* windowBox = nullptr) const;
-    CDropIndicator::SDropAnchor dropAnchorAtOverviewCursorOnWorkspace(size_t workspaceIdx, const PHLWINDOW& ignoredWindow = nullptr,
-                                                                      CScrollOverview* dragContext = nullptr);
-    PHLWORKSPACE workspaceAtOverviewPoint(const Vector2D& point, size_t* workspaceIdx = nullptr) const;
-    PHLWORKSPACE workspaceAtOverviewDropPoint(const Vector2D& point, size_t* workspaceIdx = nullptr, const PHLWINDOW& draggedWindow = nullptr) const;
-    PHLWORKSPACE workspaceAtOverviewCursor(size_t* workspaceIdx = nullptr) const;
+    PHLWINDOW windowAtOverviewPoint(const Vector2D& point) const;
+    PHLWINDOW windowAtOverviewCursor();
+    void      viewWorkspaceOf(const PHLWINDOW& window);
     CBox         canvasDesktopWindowBox(const PHLWINDOW& window) const;
     PHLWINDOW    canvasDesktopWindowAtPoint(const Vector2D& point, CBox* renderedBox = nullptr, Vector2D* surfaceLocal = nullptr) const;
     void         zoomCanvasAt(const Vector2D& point, float requestedZoom, bool animate = false);
@@ -230,15 +181,12 @@ class CScrollOverview : public IOverview {
     void         forwardCanvasPointerMotion(uint32_t timeMs = 0);
     bool         forwardCanvasPointerButton(const IPointer::SButtonEvent& event);
     bool         forwardCanvasPointerAxis(const IPointer::SAxisEvent& event);
-    Vector2D     canvasCellForWorkspaceIndex(size_t workspaceIdx) const;
-    Vector2D     canvasCellAtOverviewPoint(const Vector2D& point) const;
     CBox         snapCanvasWindowBox(const CBox& box, PHLMONITOR monitor) const;
-    Vector2D  overviewPointToGlobal(size_t workspaceIdx, const Vector2D& pointLocal) const;
-    CBox      draggedWindowBox(size_t workspaceIdx) const;
-    CBox      draggedWindowBoxFor(PHLWINDOW window, size_t workspaceIdx, const Vector2D& pointLocal, const Vector2D& grabRatio) const;
+    Vector2D  overviewPointToGlobal(const Vector2D& pointLocal) const;
+    CBox      draggedWindowBox() const;
+    CBox      draggedWindowBoxFor(PHLWINDOW window, const Vector2D& pointLocal, const Vector2D& grabRatio) const;
     CBox      draggedWindowGlobalBox() const;
     float dragPreviewScale() const;
-    void      refreshDragOriginalOverviewBoxes();
     void      clearDragPending();
     void      beginWindowDrag(PHLWINDOW window);
     void      updateWindowDrag();
@@ -248,14 +196,9 @@ class CScrollOverview : public IOverview {
     void      updateWindowResize();
     void      endWindowResize();
     void      updateScrollingPan();
-    void      beginScrollingPan(PHLWORKSPACE workspace);
+    void      beginScrollingPan();
     void      endScrollingPan();
     void      endTouchPan();
-    void      updateViewportWorkspaceFromCanvasCenter();
-    bool      commitCanvasViewport(size_t workspaceIdx);
-    void      focusMostVisibleScrollingWindow(const PHLWORKSPACE& workspace);
-    bool      moveScrollingColumnSelection(bool next);
-    bool      moveScrollingStackSelection(bool next);
     void   forceSurfaceVisibility(SP<CWLSurfaceResource> surface);
     void   forceWindowSurfaceVisibility(PHLWINDOW window);
     void   forceWindowVisible(PHLWINDOW window);
@@ -272,18 +215,11 @@ class CScrollOverview : public IOverview {
     void   restoreInputConfigOverrides();
     void   transferSharedStateOwnership();
     size_t activeWorkspaceIndex() const;
-    bool   isSelectedWorkspace(const PHLWORKSPACE& workspace) const;
     void   sendOverviewFrameCallbacks(const Time::steady_tp& now);
-    bool   isVisibleRealtimePreviewWindow(const PHLWINDOW& window) const;
-    bool   hasRunningWorkspaceAnimation() const;
     bool   shouldAllowRealtimePreviewFrame() const;
     void   scheduleMinimumPreviewFrame();
     void   schedulePreviewFrameAfter(std::chrono::milliseconds delay);
     void   scheduleRealtimePreviewFrame();
-    void   releaseInputListeners();
-    void   activateSubmapIfConfigured();
-    void   restoreSubmapIfActive();
-    bool   dispatchSubmapMouseClick(uint32_t button);
     static int realtimePreviewTimerCallback(void* data);
 
     size_t viewportCurrentWorkspace = 0;
@@ -304,52 +240,26 @@ class CScrollOverview : public IOverview {
     struct SWorkspaceImage {
         PHLWORKSPACE              pWorkspace;
         std::vector<PHLWINDOWREF> windows;
-        float                     overflowLeft   = 0.F;
-        float                     overflowRight  = 0.F;
-        float                     overflowTop    = 0.F;
-        float                     overflowBottom = 0.F;
-    };
-
-    struct SWorkspaceInsertTransition {
-        bool                             active              = false;
-        WORKSPACEID                      transitionWorkspaceID = WORKSPACE_INVALID;
-        bool                             transitionFadeIn   = true;
-        std::unordered_map<WORKSPACEID, float> oldRelativeOffsets;
-        std::unordered_map<WORKSPACEID, float> newRelativeOffsets;
-        float                            transitionOldRelativeOffset = 0.F;
     };
 
     Vector2D                         lastMousePosLocal = Vector2D{}; // monitor-local pixel space
 
     PHLWINDOWREF                     closeOnWindow;
     PHLWINDOWREF                     dragActiveWindow;
-    PHLWORKSPACEREF                  dragOriginalWorkspace;
-    PHLWORKSPACEREF                  scrollingPanWorkspace;
-    PHLWINDOWREF                     scrollingPanInitialWindow;
     PHLWINDOWREF                     resizePendingWindow;
     PHLWINDOWREF                     resizeActiveWindow;
 
     Vector2D                         dragStartMouseLocal   = Vector2D{};
     Vector2D                         dragGrabOffsetLocal   = Vector2D{};
     Vector2D                         dragGrabRatio         = Vector2D{0.5, 0.5};
-    Vector2D                         dragOriginalFloatSize = Vector2D{};
-    Vector2D                         dragOriginalTapeTranslation = Vector2D{};
     Vector2D                         resizeStartMouseLocal = Vector2D{};
     Vector2D                         resizeLastMouseLocal  = Vector2D{};
     Vector2D                         scrollingPanLastMouseLocal = Vector2D{};
-    CBox                             dragOriginalBox            = CBox{};
-    CBox                             dragOriginalVisualBox      = CBox{};
-    CBox                             dragOriginalOverviewBox    = CBox{};
-    CBox                             dragOriginalOverviewHitbox = CBox{};
     CBox                             resizeOriginalBox          = CBox{};
-    WORKSPACEID                      focusSyncedFromWorkspaceID = WORKSPACE_INVALID;
-    size_t                           resizeWorkspaceIdx     = 0;
     Layout::eRectCorner              resizeCorner           = Layout::CORNER_NONE;
     bool                             dragPendingPrimary    = false;
     bool                             resizePointerDown     = false;
     bool                             scrollingPanPointerDown = false;
-    bool                             submapMouseClickPending = false;
-    bool                             dragStartedTiled      = false;
     bool                             emittingFullscreenVisibilityState = false;
     bool                             inputConfigOverridden = false;
     bool                             realtimePreviewTimerArmed = false;
@@ -357,10 +267,6 @@ class CScrollOverview : public IOverview {
     bool                             selectedWorkspaceFramePending = false;
     bool                             inputFramePending = false;
     bool                             sendingOverviewFrameCallbacks = false;
-    bool                             usesSubmapKeybinds = false;
-    bool                             submapActive = false;
-    uint32_t                         submapMouseClickButton = 0;
-    std::string                      previousSubmapName;
     int                              previousNoWarps = 0;
     int                              previousWarpOnChangeWorkspace = 0;
     int                              previousWarpOnToggleSpecial = 0;
@@ -370,9 +276,6 @@ class CScrollOverview : public IOverview {
     std::vector<SP<SWorkspaceImage>> images;
     std::vector<PHLWINDOWREF>        pinnedFloatingWindows;
     std::unordered_map<WORKSPACEID, PHLWINDOWREF> rememberedSelection;
-    SWorkspaceInsertTransition       workspaceInsertTransition;
-    PHLWORKSPACEREF                  pendingRemovedWorkspace;
-    ScrollOverview::Config::ELayout  layout = ScrollOverview::Config::ELayout::VERTICAL;
 
     struct SForcedSurfaceVisibility {
         WP<CWLSurfaceResource> surface;
@@ -406,16 +309,13 @@ class CScrollOverview : public IOverview {
     PHLANIMVAR<float>                scale;
     PHLANIMVAR<float>                transitionProgress;
     PHLANIMVAR<Vector2D>             viewOffset;
-    // Linked screens: the camera this canvas last took from the leader (see
-    // followLinkedCamera); a goal that differs means its own code moved it.
-    Vector2D                         linkedAppliedOffset;
-    float                            linkedAppliedScale = -1.F;
+    struct SCamera {
+        Vector2D offset;
+        float    zoom = 1.F;
+    };
+    std::optional<SCamera>           returnCamera; // before the search, for Escape
     bool                             minimapShown = false; // the lens shader was last given a visible minimap
-    PHLANIMVAR<float>                workspaceInsertProgress;
-    PHLANIMVAR<float>                workspaceInsertFadeProgress;
     SP<Hyprutils::Animation::SAnimationPropertyConfig> overviewAnimationConfig;
-    SP<Hyprutils::Animation::SAnimationPropertyConfig> workspaceInsertFadeConfig;
-    SP<Hyprutils::Animation::SAnimationPropertyConfig> workspaceRemoveFadeConfig;
     Time::steady_tp                  lastRealtimePreviewFrame = {};
     Time::steady_tp                  realtimePreviewTimerDue = {};
     wl_event_source*                 realtimePreviewTimer = nullptr;
@@ -425,14 +325,9 @@ class CScrollOverview : public IOverview {
     bool                             spacePanHeld = false;
     bool                             canvasPinching = false;
     bool                             canvasArrangeButtonPressed = false;
-    bool                             canvasNavigationActive = true;
-    bool                             landingDrag = false;
-    bool                             hasLandingDestination = false;
-    Vector2D                         landingDragLast{};
-    CBox                             landingDestinationWorld{};
     float                            canvasPinchStartZoom = 1.F;
     PHLWINDOWREF                     navigatorHoverWindow;
-    std::unordered_set<uint32_t>     navigatorSwallowedButtons;
+    std::unordered_set<uint32_t>     swallowedButtons;
     // After a keyboard jump the pointer is usually resting on some other
     // window; hover focus waits until it actually enters a different one.
     bool                             hoverFocusSettling   = false;
@@ -477,13 +372,7 @@ class CScrollOverview : public IOverview {
 
     bool                             swipe = false;
 
-    uint32_t                         lastScrollStepTimeMs = 0;      // event time of the last discrete scroll step, for scroll_event_delay throttling
 
-    double                           trackpadScrollAccum          = 0.0;
-    bool                             trackpadWorkspaceFollowing   = false;
-    bool                             trackpadTapeFollowing        = false;
-    bool                             trackpadGestureSettlePending = false;
-    double                           trackpadGestureSettleOffset  = 0.0;
 
     friend class CScrollOverviewPassElement;
 };
@@ -494,4 +383,3 @@ class CScrollOverview : public IOverview {
 SP<IOverview> canvasNavigationOverview();
 void          disarmCanvasSwitcher();
 void          disarmCanvasTimers();
-void          onCanvasExperimentChanged(std::string_view previous);

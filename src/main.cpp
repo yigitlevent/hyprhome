@@ -37,7 +37,6 @@ using namespace Hyprutils::String;
 #include "PluginVersion.hpp"
 #include "scrollOverview.hpp"
 #include "BarrelShader.hpp"
-#include "Experiments.hpp"
 #include "Hud.hpp"
 #include "Navigator.hpp"
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
@@ -496,15 +495,6 @@ bool canvasTogglePin(PHLWINDOW window);
 static SDispatchResult onOverviewDispatcher(std::string arg) {
     const auto [ACTION, TARGET] = splitOverviewArg(arg);
 
-    if (ACTION == "select") {
-        const auto OVERVIEW = scrollOverviewAt(g_pInputManager->getMouseCoordsInternal());
-        if (OVERVIEW && OVERVIEW->m_isSwiping)
-            return {.success = false, .error = "already swiping"};
-        if (OVERVIEW)
-            OVERVIEW->selectHoveredWorkspace();
-        return {};
-    }
-
     const auto ACTIVE = dispatcherOverview();
 
     if (ACTIVE && ACTIVE->m_isSwiping)
@@ -525,7 +515,7 @@ static SDispatchResult onOverviewDispatcher(std::string arg) {
     }
 
     if (ACTION != "toggle" && ACTION != "on" && ACTION != "open" && ACTION != "enable")
-        return {.success = false, .error = "invalid arg. expected toggle|open|close|select [monitor|all]"};
+        return {.success = false, .error = "invalid arg. expected toggle|open|close [monitor|all]"};
 
     const auto MONITORS = overviewTargetMonitors(TARGET);
     if (MONITORS.empty())
@@ -537,8 +527,6 @@ static SDispatchResult onOverviewDispatcher(std::string arg) {
             if (const auto overview = scrollOverviewForMonitor(monitor)) {
                 if (overview->isClosing())
                     overview->reopen();
-                else if (auto* canvas = dynamic_cast<CScrollOverview*>(overview.get()); canvas && canvas->isPersistentCanvas())
-                    canvas->toggleCanvasNavigation();
                 else
                     overview->close();
             }
@@ -551,15 +539,6 @@ static SDispatchResult onOverviewDispatcher(std::string arg) {
             return {.success = false, .error = "failed enabling overview hooks (is other overview plugin enabled?)"};
     }
 
-    // A persistent canvas opens at 100%. When the toggle key created it, the
-    // user asked to see the map, so continue straight into navigation.
-    if (ACTION == "toggle") {
-        for (const auto& monitor : MONITORS) {
-            auto* canvas = dynamic_cast<CScrollOverview*>(scrollOverviewForMonitor(monitor).get());
-            if (canvas && canvas->isPersistentCanvas() && !canvas->isCanvasNavigationActive() && !canvas->isClosing())
-                canvas->toggleCanvasNavigation();
-        }
-    }
     return {};
 }
 
@@ -624,31 +603,12 @@ void requestFlightDeckNative(PHLWINDOW window, Fullscreen::eFullscreenMode mode)
 }
 
 static SDispatchResult onCanvasDispatcher(std::string arg) {
-    if (arg.starts_with("experiment ")) {
-        const auto PREVIOUS = SpatialOverview::Experiments::id();
-        const auto NAME = arg.substr(11);
-        if (!SpatialOverview::Experiments::setByName(NAME))
-            return {.success = false, .error = "unknown experiment"};
-        onCanvasExperimentChanged(PREVIOUS);
-        HyprlandAPI::addNotification(SCROLLOVERVIEW_HANDLE, SpatialOverview::Experiments::title() + ". " + SpatialOverview::Experiments::help(), CHyprColor{0.55F, 0.9F, 1.F, 1.F}, 7000);
-        return {};
-    }
     if (arg == "switch next" || arg == "switch prev") {
         auto* CANVAS = dynamic_cast<CScrollOverview*>(dispatcherOverview().get());
         if (!CANVAS)
             return {.success = false, .error = "Open the canvas before using this action"};
         return CANVAS->switchWindow(arg == "switch next" ? 1 : -1) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "No window to switch to"};
     }
-    if (arg == "alttab next" || arg == "alttab prev") {
-        if (!SpatialOverview::Experiments::on(ECanvasExperiment::AltTab))
-            return {.success = false, .error = "Alt-Tab experiment is not selected"};
-        const auto OVERVIEW = dispatcherOverview();
-        auto* CANVAS = OVERVIEW ? dynamic_cast<CScrollOverview*>(OVERVIEW.get()) : nullptr;
-        if (!CANVAS)
-            return {.success = false, .error = "Open the canvas before using this action"};
-        return CANVAS->cycleAltTab(arg == "alttab next" ? 1 : -1) ? SDispatchResult{} : SDispatchResult{.success = false, .error = "No window to cycle"};
-    }
-
     const auto OVERVIEW = dispatcherOverview();
     auto*      CANVAS   = OVERVIEW ? dynamic_cast<CScrollOverview*>(OVERVIEW.get()) : nullptr;
     if (arg == "restore") {
@@ -949,7 +909,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     static auto MONITORREMOVED   = Event::bus()->m_events.monitor.removed.listen(dropMonitorOverview);
     static auto MONITORDESTROYED = Event::bus()->m_events.monitor.destroyMon.listen(dropMonitorOverview);
 
-    SpatialOverview::Experiments::load();
 
     // Fullscreen on the canvas: only the screen showing the window steps
     // aside, and comes back after (scrollOverview.cpp).

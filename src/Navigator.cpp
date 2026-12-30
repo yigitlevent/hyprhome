@@ -51,6 +51,8 @@ ECanvasWindowCategory canvasWindowCategory(const PHLWINDOW& window) {
     return ECanvasWindowCategory::OTHER;
 }
 
+bool canvasHoldsWindow(const PHLWINDOW& window); // scrollOverview.cpp
+
 namespace SpatialOverview::Navigator {
     namespace {
         SState                                  g_state;
@@ -90,7 +92,7 @@ namespace SpatialOverview::Navigator {
                 return false;
             if (windowIsPinned(window))
                 return false;
-            return true;
+            return canvasHoldsWindow(window);
         }
 
         std::vector<PHLWINDOW> candidates() {

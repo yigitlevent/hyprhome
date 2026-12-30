@@ -900,51 +900,6 @@ static void renderOverviewGroupTabTitles(PHLMONITOR monitor, const PHLWINDOW& wi
     }
 }
 
-static void renderOverviewGroupTabs(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& windowBox, const CBox& workspaceBox,
-                                    const SOverviewWindowMetrics& metrics) {
-    if (!monitor || !window || !window->grouping().group() || window->grouping().group()->size() < 1)
-        return;
-
-    auto* const GROUPBAR = dc<CHyprGroupBarDecoration*>(window->presentation().decoration(DECORATION_GROUPBAR).get());
-    if (!GROUPBAR)
-        return;
-
-    const auto  PHEIGHT          = ScrollOverview::Config::getValue<int>("group:groupbar:height");
-    const auto  PINDICATORGAP    = ScrollOverview::Config::getValue<int>("group:groupbar:indicator_gap");
-    const auto  PINDICATORHEIGHT = ScrollOverview::Config::getValue<int>("group:groupbar:indicator_height");
-    const auto  PRENDERTITLES    = ScrollOverview::Config::getValue<bool>("group:groupbar:render_titles");
-    const auto  PGRADIENTS       = ScrollOverview::Config::getValue<bool>("group:groupbar:gradients");
-    const auto  PSTACKED         = ScrollOverview::Config::getValue<bool>("group:groupbar:stacked");
-    const auto  POUTERGAP        = ScrollOverview::Config::getValue<int>("group:groupbar:gaps_out");
-    const auto  PKEEPUPPERGAP    = ScrollOverview::Config::getValue<int>("group:groupbar:keep_upper_gap");
-
-    const auto  ONEBARHEIGHT     = POUTERGAP + PINDICATORHEIGHT + PINDICATORGAP + (PGRADIENTS || PRENDERTITLES ? PHEIGHT : 0);
-    const auto  DESIREDHEIGHT    = PSTACKED ? (ONEBARHEIGHT * window->grouping().group()->size()) + POUTERGAP * PKEEPUPPERGAP : POUTERGAP * (1 + PKEEPUPPERGAP) + ONEBARHEIGHT;
-    const auto  EDGEPOINT        = g_pDecorationPositioner->getEdgeDefinedPoint(DECORATION_EDGE_TOP, window);
-    CBox        assignedBox      = {window->positionAnimation()->value() - Vector2D{0.0, sc<double>(DESIREDHEIGHT) + metrics.hyprbarTopOffsetLogical},
-                                    Vector2D{window->sizeAnimation()->value().x, sc<double>(DESIREDHEIGHT)}};
-    assignedBox.translate(-EDGEPOINT);
-
-    if (window->m_workspace && !windowIsPinned(window))
-        assignedBox.translate(-window->m_workspace->m_renderOffset->value());
-
-    const auto PREVASSIGNEDBOX = GROUPBAR->m_assignedBox;
-    GROUPBAR->m_assignedBox    = assignedBox;
-    auto restoreAssignedBox    = Hyprutils::Utils::CScopeGuard([GROUPBAR, PREVASSIGNEDBOX] { GROUPBAR->m_assignedBox = PREVASSIGNEDBOX; });
-
-    Render::SRenderModifData modif;
-    modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_SCALE, metrics.renderScale);
-    modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_TRANSLATE, workspaceBox.pos());
-
-    GROUPBAR->updateWindow(window);
-    auto& ctx  = g_pHyprRenderer->context();
-    auto& pass = Render::IHyprRenderer::currentPass(ctx);
-    pass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = modif}));
-    GROUPBAR->draw(ctx, monitor, metrics.targetOpacity, window->presentation().renderPresentation());
-    pass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
-    renderOverviewGroupTabIndicators(monitor, window, windowBox, metrics, metrics.targetOpacity);
-}
-
 static SOverviewCustomDecorationRenderState renderOverviewCustomDecorations(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& workspaceBox, const CBox& windowBox,
                                                                            const SOverviewWindowMetrics& metrics, eDecorationLayer layer) {
     SOverviewCustomDecorationRenderState state;
@@ -1016,12 +971,6 @@ static bool overviewWorkspaceBoxReadyForPrecomputedBlur(PHLMONITOR monitor, cons
 bool shouldUsePrecomputedBlur(const PHLWINDOW& window, PHLMONITOR monitor, const CBox* workspaceBox, const CBox* windowBox, bool dragged) {
     return !dragged && ScrollOverview::Config::getValue<bool>("decoration:blur:new_optimizations") && shouldShowOverviewWindow(window) && !window->isFloating() && shouldBlurBackground(window) &&
         overviewWindowFitsWorkspaceBox(workspaceBox, windowBox) && overviewWorkspaceBoxReadyForPrecomputedBlur(monitor, workspaceBox);
-}
-
-bool shouldUseBlurFramebuffer(const PHLWINDOW& window, PHLMONITOR monitor, const CBox* workspaceBox, const CBox* windowBox) {
-    return shouldUsePrecomputedBlur(window, monitor, workspaceBox, windowBox) ||
-        (shouldShowOverviewWindow(window) && shouldBlurBackground(window) && window->m_ruleApplicator->xray().valueOr(false) &&
-         overviewWindowFitsWorkspaceBox(workspaceBox, windowBox) && overviewWorkspaceBoxReadyForPrecomputedBlur(monitor, workspaceBox));
 }
 
 void forceDecoRecalc(const PHLWINDOW& window) {

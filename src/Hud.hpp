@@ -53,7 +53,6 @@ namespace SpatialOverview::Hud {
         float       zoom  = 1.F;
         Vector2D    origin;      // world point the session started from, for distance hints
         std::string monitorName;
-        std::string experiment;  // non-empty while a lab experiment is selected
     };
 
     // Renders (or reuses) the palette texture. The box is in monitor device

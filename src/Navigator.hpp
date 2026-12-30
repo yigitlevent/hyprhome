@@ -46,6 +46,7 @@ namespace SpatialOverview::Navigator {
         std::vector<SResult> results;
         bool                 helpOpen     = false;
         bool                 switcher     = false; // opened by Alt+Tab; releasing Alt lands
+        bool                 waiting      = false; // Alt+Tab was pressed, nothing is shown yet
         bool                 caretVisible = true;
         PHLWINDOWREF         returnWindow;
         std::string          notice;

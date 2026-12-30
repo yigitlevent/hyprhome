@@ -35,8 +35,6 @@
                     ];
 
                     enableParallelBuilding = true;
-                    dontUseCmakeConfigure = true;
-                    dontUseMesonConfigure = true;
 
                     buildPhase = ''
                         runHook preBuild
@@ -69,9 +67,7 @@
                     inputsFrom = [config.packages.spatialoverview];
 
                     nativeBuildInputs = with pkgs; [
-                        meson
                         clang-tools
-                        ninja
                         pkg-config
                     ];
                 };

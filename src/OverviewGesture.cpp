@@ -25,10 +25,8 @@ void COverviewGesture::begin(const ITrackpadGesture::STrackpadGestureBegin& e) {
 
         overview = makeShared<CScrollOverview>(MONITOR->m_activeWorkspace, true, MONITOR);
         registerScrollOverview(overview);
-    } else {
-        overview->selectHoveredWorkspace();
+    } else
         overview->setClosing(true);
-    }
 
     m_overview          = overview;
     g_pScrollOverview = overview;
