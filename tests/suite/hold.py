@@ -111,7 +111,8 @@ with Desk("hold-user") as d:
 
 with Desk("hold-crash") as d:
     program = begin(d, 9)
-    wait(lambda: len(d.spots()) == 3, 10)
+    # Once it started the apps, but before they are in their places.
+    wait(lambda: len(d.spots()) == 3 and KITTIES <= d.windows().keys(), 10)
     os.killpg(program.pid, signal.SIGKILL)
     wait(lambda: {"late1", "late2"} <= d.windows().keys(), 20)
     time.sleep(1)
