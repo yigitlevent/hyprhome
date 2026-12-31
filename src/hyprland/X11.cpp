@@ -5,6 +5,14 @@
 
 static std::unordered_map<const Desktop::View::CWindow*, SX11Sync> g_x11Sync;
 
+// A menu that is shown somewhere else than its app put it.
+struct SX11Menu {
+    PHLWINDOWREF        window;
+    Vector2D            shift;
+    CHyprSignalListener moved;
+};
+static std::vector<SX11Menu> g_x11Menus;
+
 SP<CXWaylandSurface> x11SurfaceOf(const PHLWINDOW& window) {
     if (!window || !window->backend().isX11())
         return nullptr;
@@ -106,6 +114,9 @@ CBox canvasX11Configure(void* surface, const CBox& box) {
             break;
         }
     }
+    // A menu is told the place its app gave it.
+    if (window && std::ranges::any_of(g_x11Menus, [&window](const auto& entry) { return entry.window == window; }))
+        return CBox{x11SurfaceOf(window)->m_geometry.pos(), box.size()};
     if (!canvasManagesX11(window))
         return box;
     const auto DRAWN = canvasX11DrawnPosition(window);
@@ -182,13 +193,6 @@ void canvasResyncX11Windows() {
 // An app places its menus itself, relative to where it thinks its window is.
 // That is wrong while the canvas is zoomed out, or the window is not where the
 // app was last told, so the menu is shown next to the window as it is drawn.
-struct SX11Menu {
-    PHLWINDOWREF        window;
-    Vector2D            shift;
-    CHyprSignalListener moved;
-};
-static std::vector<SX11Menu> g_x11Menus;
-
 static std::optional<Vector2D> canvasX11MenuShift(const PHLWINDOW& menu) {
     const int PID = menu->backend().pid();
     // A submenu goes along with the menu it belongs to.
@@ -237,9 +241,12 @@ static std::optional<Vector2D> canvasX11MenuShift(const PHLWINDOW& menu) {
 static void showX11Menu(const SX11Menu& entry) {
     const auto MENU = entry.window.lock();
     const auto SURF = x11SurfaceOf(MENU);
-    if (!validMapped(MENU) || !SURF)
+    if (!validMapped(MENU) || !SURF || !MENU->layoutTarget())
         return;
-    MENU->positionAnimation()->setValueAndWarp(g_pXWaylandManager->xwaylandToWaylandCoords(SURF->m_geometry.pos()) + entry.shift);
+    // In the layout too, or Hyprland puts it back when it is focused.
+    const CBox BOX{g_pXWaylandManager->xwaylandToWaylandCoords(SURF->m_geometry.pos()) + entry.shift, MENU->sizeAnimation()->goal()};
+    MENU->layoutTarget()->setPositionGlobal(BOX, Layout::TARGET_UPDATE_NO_CLIENT_CONFIGURE);
+    MENU->layoutTarget()->warpPositionSize();
     if (const auto MONITOR = MENU->m_monitor.lock())
         g_pHyprRenderer->damageMonitor(MONITOR);
 }
