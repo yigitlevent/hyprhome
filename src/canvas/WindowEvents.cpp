@@ -19,7 +19,8 @@ void CCanvas::onWindowOpen(const PHLWINDOW& window) {
     if (window && window->m_monitor == pMonitor) {
         if (!isScreensaverWindow(window) && !Fullscreen::controller()->isFullscreen(window)) {
             manageCanvasWindow(window, true);
-            followCanvasWindow(window, false);
+            if (!canvasEmbedHost(window))
+                followCanvasWindow(window, false);
             noteCanvasLayoutChanged();
         }
     }

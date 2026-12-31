@@ -15,6 +15,8 @@ static const void* g_canvasBuildingFor = nullptr;
 bool canvasWindowBleedsOnto(const PHLWINDOW& window, const PHLMONITOR& monitor) {
     if (!window || !monitor || canvases().empty() || g_canvasRestoring || canvasForMonitor(monitor))
         return false;
+    if (const auto HOST = canvasEmbedHost(window))
+        return canvasWindowBleedsOnto(HOST, monitor);
     // Never hide a window on its own screen, whatever the canvas remembers.
     const auto OWN = window->m_monitor.lock();
     return OWN && OWN != monitor && canvasForMonitor(OWN) && g_canvasNativeLayout.contains(window->metadata().stableID()) && !canvasFullscreenWindow(window) &&
@@ -210,7 +212,9 @@ void unconstrainCanvasWindows() {
 // view.
 bool CCanvas::manageCanvasWindow(PHLWINDOW window, bool placeNew, bool mayGoHome) {
 
-    window      = getOverviewWindowToShow(window);
+    window = getOverviewWindowToShow(window);
+    if (canvasNoteEmbedded(window))
+        return false;
     auto TARGET = window ? window->layoutTarget() : nullptr;
     if (!shouldShowOverviewWindow(window) || !TARGET || windowIsPinned(window) || isScreensaverWindow(window))
         return false;
@@ -472,6 +476,8 @@ bool canvasRehomeWindow(const std::string& args) {
 }
 
 bool canvasRehome(const PHLWINDOW& window, const PHLWORKSPACE& workspace, bool mayGoHome) {
+    if (canvasEmbedHost(window))
+        return true; // goes along with its host
     const auto MONITOR = valid(workspace) ? workspace->m_monitor.lock() : nullptr;
     if (!validMapped(window) || !window->layoutTarget() || !MONITOR || windowIsPinned(window) || window->grouping().group() || Fullscreen::controller()->isFullscreen(window))
         return false;

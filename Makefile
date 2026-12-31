@@ -46,8 +46,9 @@ VPOINTER_PROTOCOLS = wlr-virtual-pointer-unstable-v1 virtual-keyboard-unstable-v
 X11MENU = .build/x11-menu
 X11GAME = .build/x11-game
 X11CAPTURE = .build/x11-capture
+X11EMBED = .build/x11-embed
 
-test-tools: $(VPOINTER) $(X11MENU) $(X11GAME) $(X11CAPTURE)
+test-tools: $(VPOINTER) $(X11MENU) $(X11GAME) $(X11CAPTURE) $(X11EMBED)
 
 $(X11MENU): tests/tools/x11-menu.c
 	@mkdir -p .build
@@ -60,6 +61,10 @@ $(X11GAME): tests/tools/x11-game.c
 $(X11CAPTURE): tests/tools/x11-capture.c
 	@mkdir -p .build
 	$(CC) -O2 $< -lX11 -lXi -o $@
+
+$(X11EMBED): tests/tools/x11-embed.c
+	@mkdir -p .build
+	$(CC) -O2 $< -lX11 -o $@
 
 $(VPOINTER): tests/tools/vpointer.c $(VPOINTER_PROTOCOLS:%=tests/tools/%.xml)
 	@mkdir -p .build/vpointer-gen

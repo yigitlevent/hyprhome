@@ -16,7 +16,7 @@ bool CCanvas::moveSelection(const std::string& direction) {
     if (!MONITOR)
         return false;
 
-    auto CURRENT = getOverviewWindowToShow(Desktop::focusState()->window());
+    auto CURRENT = canvasWholeWindow(getOverviewWindowToShow(Desktop::focusState()->window()));
     if (!shouldShowOverviewWindow(CURRENT))
         CURRENT = getOverviewWindowToShow(closeOnWindow.lock());
     if (!shouldShowOverviewWindow(CURRENT))
@@ -67,7 +67,7 @@ bool CCanvas::moveSelection(const std::string& direction) {
         // A window's Hyprland monitor is only its surface owner in desktop
         // canvas mode. It must not partition the shared spatial world or
         // an adjacent window can become unreachable from this camera.
-        if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || WINDOW == CURRENT || !visited.emplace(WINDOW.get()).second)
+        if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || WINDOW == CURRENT || canvasEmbedHost(WINDOW) || !visited.emplace(WINDOW.get()).second)
             continue;
         // While searching, arrows move between the windows that match.
         if (!Hyprhome::Navigator::isMatch(WINDOW))
@@ -159,7 +159,8 @@ static bool crossTo(const PHLMONITOR& target, const CBox& from, const std::strin
     double     least = 0;
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!validMapped(WINDOW) || WINDOW != windowRef || WINDOW->isHidden() || isRestoreSpot(WINDOW) || WINDOW->m_monitor != target || isX11Menu(WINDOW))
+        if (!validMapped(WINDOW) || WINDOW != windowRef || WINDOW->isHidden() || isRestoreSpot(WINDOW) || WINDOW->m_monitor != target || isX11Menu(WINDOW) ||
+            canvasEmbedHost(WINDOW))
             continue;
         if (canvas ? !canvas->shouldShowOverviewWindow(WINDOW) : WINDOW->m_workspace != target->m_activeWorkspace)
             continue;
@@ -201,7 +202,7 @@ bool canvasSend(const std::string& direction) {
     auto*      to     = TARGET ? canvasOf(canvasForMonitor(TARGET)) : nullptr;
     if ((from && from->isClosing()) || (to && to->isClosing()) || (!from && !to))
         return false;
-    const auto WINDOW = getOverviewWindowToShow(Desktop::focusState()->window());
+    const auto WINDOW = canvasWholeWindow(getOverviewWindowToShow(Desktop::focusState()->window()));
     if (!TARGET || !validMapped(WINDOW) || !WINDOW->layoutTarget() || WINDOW->m_monitor != MONITOR || (from && !from->shouldShowOverviewWindow(WINDOW)))
         return true; // nothing to send, or nowhere
 

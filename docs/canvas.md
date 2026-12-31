@@ -28,6 +28,8 @@ means for the things you normally do. The names in *italics* are the tests in
 - **A game that captures the mouse** to look around has all of it, `CTRL` + wheel
   included. Searching, `SUPER` + drag and going to another window free the mouse.
   *capture*
+- **A game running inside another app**, as in Godot's editor, is part of that app's
+  window: it stays in its place there and they move together. *embedded*
 - A click on the minimap goes there. *keys*
 
 With `navigator.pointer = true` the mouse is for the canvas instead: a click goes to

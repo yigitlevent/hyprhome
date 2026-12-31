@@ -37,7 +37,7 @@ bool CCanvas::nudgeWindow(PHLWINDOW window, const Vector2D& direction, bool chec
 std::vector<SCanvasSavedWindow> captureCanvasSnapshot() {
     std::vector<SCanvasSavedWindow> snapshot;
     for (const auto& w : Desktop::windowState()->windows())
-        if (shouldShowOverviewWindow(w) && w->layoutTarget())
+        if (shouldShowOverviewWindow(w) && w->layoutTarget() && !canvasEmbedHost(w))
             snapshot.push_back(saveCanvasWindow(w));
     return snapshot;
 }

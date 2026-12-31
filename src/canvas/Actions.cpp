@@ -197,11 +197,13 @@ static SDispatchResult onCanvasDispatcher(std::string arg) {
         return {};
     }
     if (arg == "fill")
-        return onCanvas() && canvasToggleFill(Desktop::focusState()->window()) ? SDispatchResult{} :
-                                                                                 SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
+        return onCanvas() && canvasToggleFill(canvasWholeWindow(Desktop::focusState()->window())) ?
+            SDispatchResult{} :
+            SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
     if (arg == "pin")
-        return onCanvas() && canvasTogglePin(Desktop::focusState()->window()) ? SDispatchResult{} :
-                                                                                SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
+        return onCanvas() && canvasTogglePin(canvasWholeWindow(Desktop::focusState()->window())) ?
+            SDispatchResult{} :
+            SDispatchResult{.success = false, .error = "Open the canvas before using this action"};
     // For keys that have nothing to do on the canvas (tiling): succeeds, so
     // canvas_or() bindings skip their fallback, only on a canvas.
     if (arg == "noop")

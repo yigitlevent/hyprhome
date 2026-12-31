@@ -319,7 +319,7 @@ void CCanvas::onCanvasButton(const IPointer::SButtonEvent& event) {
 
     if (event.button == RESIZE_BUTTON) {
         if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
-            const auto window = windowAtOverviewCursor();
+            const auto window = canvasWholeWindow(windowAtOverviewCursor());
             if (!shouldShowOverviewWindow(window) || shouldShowPinnedFloatingOverviewWindow(window)) {
                 resizePointerDown = false;
                 resizePendingWindow.reset();

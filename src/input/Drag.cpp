@@ -217,7 +217,7 @@ bool canvasTakeClientWindowGesture(const PHLWINDOW& window, std::optional<Layout
 
 void CCanvas::beginWindowDrag(PHLWINDOW window) {
     checkpointCanvas();
-    const auto WINDOW = getOverviewWindowToShow(window);
+    const auto WINDOW = canvasWholeWindow(getOverviewWindowToShow(window));
     if (!shouldShowOverviewWindow(WINDOW) || !WINDOW->layoutTarget())
         return;
 

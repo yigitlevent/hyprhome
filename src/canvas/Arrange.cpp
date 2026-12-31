@@ -79,7 +79,7 @@ bool CCanvas::arrangeCanvasWindows() {
 
     for (const auto& windowRef : windows) {
         auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || isScreensaverWindow(WINDOW) || !visited.emplace(WINDOW.get()).second)
+        if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || isScreensaverWindow(WINDOW) || canvasEmbedHost(WINDOW) || !visited.emplace(WINDOW.get()).second)
             continue;
 
         manageCanvasWindow(WINDOW, false);
@@ -333,7 +333,7 @@ bool CCanvas::scatterCanvasWindows() {
     const std::vector<PHLWINDOW>    windows{Desktop::windowState()->windows().begin(), Desktop::windowState()->windows().end()};
     for (const auto& windowRef : windows) {
         auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || isScreensaverWindow(WINDOW) || !visited.emplace(WINDOW.get()).second)
+        if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || isScreensaverWindow(WINDOW) || canvasEmbedHost(WINDOW) || !visited.emplace(WINDOW.get()).second)
             continue;
         if (workspaceIsSpecial(WINDOW->m_workspace))
             continue;

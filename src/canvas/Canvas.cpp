@@ -354,6 +354,8 @@ void CCanvas::onPreRender() {
     if (closing)
         return;
 
+    canvasPlaceEmbedded();
+
     if (pMonitor && pMonitor->m_activeWorkspace && pMonitor->m_activeWorkspace != startedOn) {
         startedOn      = pMonitor->m_activeWorkspace;
         rebuildPending = true;
@@ -551,7 +553,7 @@ bool CCanvas::flightDeckAction(const std::string& action) {
         return true;
     }
     if (action == "summon")
-        return summonWindow(Desktop::focusState()->window()), true;
+        return summonWindow(canvasWholeWindow(Desktop::focusState()->window())), true;
     if (action == "search" || action.starts_with("search "))
         return openNavigator(action.size() > 7 ? action.substr(7) : std::string{});
     if (action == "tune") {
@@ -573,7 +575,7 @@ bool CCanvas::flightDeckAction(const std::string& action) {
             panCamera(VECTOR);
             return true;
         }
-        return nudgeWindow(Desktop::focusState()->window(), VECTOR, true);
+        return nudgeWindow(canvasWholeWindow(Desktop::focusState()->window()), VECTOR, true);
     }
     return false;
 }

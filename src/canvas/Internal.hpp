@@ -126,6 +126,17 @@ void                          syncWorkspaceGeometry(const PHLWORKSPACE& workspac
 bool                          canvasRehomeWindow(const std::string& args);
 bool                          canvasRehome(const PHLWINDOW& window, const PHLWORKSPACE& workspace, bool mayGoHome = true);
 
+// canvas/Embedded.cpp
+PHLWINDOW                               canvasEmbedHost(const PHLWINDOW& window);
+PHLWINDOW                               canvasWholeWindow(const PHLWINDOW& window); // the host of an embedded one
+std::optional<Vector2D>                 canvasHostPosition(const PHLWINDOW& window);
+bool                                    canvasNoteEmbedded(const PHLWINDOW& window);
+std::optional<CBox>                     canvasEmbeddedRequest(const PHLWINDOW& window, const CBox& box);
+std::optional<Vector2D>                 canvasEmbeddedPosition(const PHLWINDOW& window);
+void                                    canvasPlaceEmbedded();
+std::vector<std::pair<PHLWINDOW, CBox>> canvasEmbeddedIn(const PHLWINDOW& host, const CBox& drawn);
+void                                    canvasForgetEmbedded();
+
 // canvas/NativeLayout.cpp
 SCanvasSavedWindow         saveCanvasWindow(PHLWINDOW w);
 void                       captureCanvasTiling(const PHLWORKSPACE& workspace);
@@ -183,6 +194,8 @@ void disarmCanvasSwitcher();
 
 // hyprland/X11.cpp
 SP<CXWaylandSurface> canvasX11SurfaceForXID(uint32_t xid);
+SP<CXWaylandSurface> x11SurfaceOf(const PHLWINDOW& window);
+PHLWINDOW            canvasX11WindowOf(const SP<CXWaylandSurface>& surface);
 SX11Sync*            x11Sync(const PHLWINDOW& window, bool create);
 CBox                 canvasX11Configure(void* surface, const CBox& box);
 CBox                 canvasX11Request(void* windowPtr, CBox box);

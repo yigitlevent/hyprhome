@@ -12,7 +12,7 @@ void CCanvas::renderCanvasDesktopScene(PHLMONITOR monitor, float renderScale, co
             const auto WINDOW = getOverviewWindowToShow(windowRef);
             if (!shouldShowOverviewWindow(WINDOW) || windowIsPinned(WINDOW) || WINDOW->isFloating() != floating || !rendered.emplace(WINDOW.get()).second)
                 continue;
-            if (dragActiveWindow && WINDOW == getOverviewWindowToShow(dragActiveWindow.lock()))
+            if (dragActiveWindow && canvasWholeWindow(WINDOW) == getOverviewWindowToShow(dragActiveWindow.lock()))
                 continue;
 
             const auto WINDOWBOX = canvasDesktopWindowBox(WINDOW);
@@ -103,6 +103,8 @@ void CCanvas::renderDraggedWindow(PHLMONITOR monitor, float renderScale, const T
     };
 
     renderWindowLive(monitor, WINDOW, windowBox, dragOwner->dragPreviewScale(), now, nullptr, true);
+    for (const auto& [inner, box] : canvasEmbeddedIn(WINDOW, windowBox))
+        renderWindowLive(monitor, inner, box, dragOwner->dragPreviewScale(), now, nullptr, true);
 }
 
 void CCanvas::renderWindowLive(PHLMONITOR monitor, PHLWINDOW window, const CBox& windowBox, float renderScale, const Time::steady_tp& now, const CBox* workspaceBox, bool dragged) {

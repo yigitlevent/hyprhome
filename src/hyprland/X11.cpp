@@ -5,7 +5,7 @@
 
 static std::unordered_map<const Desktop::View::CWindow*, SX11Sync> g_x11Sync;
 
-static SP<CXWaylandSurface> x11SurfaceOf(const PHLWINDOW& window) {
+SP<CXWaylandSurface> x11SurfaceOf(const PHLWINDOW& window) {
     if (!window || !window->backend().isX11())
         return nullptr;
     const auto* x11 = dynamic_cast<const Desktop::View::CX11Backend*>(&window->backend());
@@ -18,6 +18,14 @@ SP<CXWaylandSurface> canvasX11SurfaceForXID(uint32_t xid) {
             return SURF;
     }
     return nullptr;
+}
+
+PHLWINDOW canvasX11WindowOf(const SP<CXWaylandSurface>& surface) {
+    if (!surface)
+        return nullptr;
+    const auto& WINDOWS = Desktop::windowState()->windows();
+    const auto  IT      = std::ranges::find_if(WINDOWS, [&surface](const auto& window) { return x11SurfaceOf(window) == surface; });
+    return IT != WINDOWS.end() ? *IT : nullptr;
 }
 
 // Menus, tooltips and the like, which X11 apps place on the screen themselves.
@@ -44,6 +52,13 @@ SX11Sync* x11Sync(const PHLWINDOW& window, bool create) {
 }
 
 static std::optional<Vector2D> canvasX11DrawnPosition(const PHLWINDOW& window) {
+    auto fixed = canvasEmbeddedPosition(window);
+    if (!fixed)
+        fixed = canvasHostPosition(window);
+    if (fixed) {
+        const auto POS = g_pXWaylandManager->waylandToXWaylandCoords(*fixed);
+        return Vector2D{std::round(POS.x), std::round(POS.y)};
+    }
     const auto* SYNC   = x11Sync(window, false);
     const auto  OWNER  = SYNC ? SYNC->owner.lock() : nullptr;
     CCanvas*    chosen = nullptr;
@@ -123,6 +138,10 @@ CBox canvasX11Request(void* windowPtr, CBox box) {
             entry.request = box;
             return box;
         }
+    }
+    if (WINDOW) {
+        if (const auto INSIDE = canvasEmbeddedRequest(WINDOW->m_self.lock(), box))
+            return *INSIDE;
     }
     const auto IT = WINDOW ? g_x11Sync.find(WINDOW) : g_x11Sync.end();
     if (IT == g_x11Sync.end() || !IT->second.valid || IT->second.window.lock().get() != WINDOW || !canvasManagesX11(IT->second.window.lock()))
@@ -251,6 +270,7 @@ void canvasReleaseX11Windows() {
             windows.push_back(WINDOW);
     }
     g_x11Sync.clear();
+    canvasForgetEmbedded();
     g_x11Menus.clear();
     for (const auto& window : windows)
         window->sendWindowSize(true);
