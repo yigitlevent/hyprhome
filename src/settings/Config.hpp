@@ -94,6 +94,7 @@ namespace Hyprhome::Config {
     bool        getCanvasSpacePan();
     bool        getCanvasDirectInput();
     bool        getCanvasHoverFocus();
+    bool        getCanvasFollowOnClose();
     bool        getCanvasMinimapEnabled();
     int         getCanvasMinimapWidth();
     int         getCanvasMinimapHeight();

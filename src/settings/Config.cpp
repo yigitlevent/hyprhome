@@ -324,6 +324,8 @@ namespace Hyprhome::Config {
         HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CBoolValue>("plugin:hyprhome:canvas:space_pan", "hold Space and left-drag to move the camera", false));
         HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CBoolValue>("plugin:hyprhome:canvas:direct_input", "forward input into scaled canvas windows", true));
         HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CBoolValue>("plugin:hyprhome:canvas:hover_focus", "focus canvas windows when the pointer enters them", true));
+        HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE,
+                                      makeShared<CBoolValue>("plugin:hyprhome:canvas:follow_on_close", "move to the window that gets the focus when one closes", true));
         HyprlandAPI::addConfigValueV2(HYPRHOME_HANDLE, makeShared<CBoolValue>("plugin:hyprhome:canvas:minimap_enabled", "show a world minimap in navigation mode", true));
         HyprlandAPI::addConfigValueV2(
             HYPRHOME_HANDLE, makeShared<CIntValue>("plugin:hyprhome:canvas:minimap_width", "minimap width in logical pixels", 240, SIntValueOptions{.min = 120, .max = 640}));
@@ -513,6 +515,10 @@ namespace Hyprhome::Config {
 
     bool getCanvasHoverFocus() {
         return getValue<bool>("plugin:hyprhome:canvas:hover_focus");
+    }
+
+    bool getCanvasFollowOnClose() {
+        return getValue<bool>("plugin:hyprhome:canvas:follow_on_close");
     }
 
     bool getCanvasMinimapEnabled() {

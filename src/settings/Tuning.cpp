@@ -59,6 +59,7 @@ namespace Hyprhome::Tuning {
             {"canvas:initial_zoom", "Camera", "Zoomed-out level", "How far Super+Ctrl+G zooms out", FLOAT, 0.72, 0.05, 0.95, 0.01, "%", false},
             {"input:pan_sensitivity", "Camera", "Pan speed", "Camera speed when dragging the canvas", FLOAT, 1.0, 0.05, 5.0, 0.05, "×", false},
             {"animation:speed", "Camera", "Flight speed", "Camera speed when flying between HUD and windows", FLOAT, 1.0, 0.2, 8.0, 0.1, "×", false},
+            {"canvas:follow_on_close", "Camera", "Move after closing", "Closing a window moves the view to the next one", BOOL, 1, 0, 1, 1, "", false},
             {"canvas:minimap_enabled", "Camera", "Minimap", "Shows the minimap in the corner", BOOL, 1, 0, 1, 1, "", false},
             {"canvas:minimap_opacity", "Camera", "Minimap opacity", "How solid the minimap is", FLOAT, 0.72, 0.0, 1.0, 0.02, "%", false},
 

@@ -173,7 +173,7 @@ CCanvas::CCanvas(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) : st
     windowOpenHook       = windows.open.listen([this](PHLWINDOW window) { onWindowOpen(window); });
     windowCloseHook      = windows.close.listen([this](PHLWINDOW window) { onWindowClose(window); });
     windowMoveHook       = windows.moveToWorkspace.listen([this](PHLWINDOW, PHLWORKSPACE) { scheduleRebuild(); });
-    windowActiveHook     = windows.active.listen([this](PHLWINDOW window, Desktop::eFocusReason) { onWindowActive(window); });
+    windowActiveHook     = windows.active.listen([this](PHLWINDOW window, Desktop::eFocusReason reason) { onWindowActive(window, reason); });
     workspaceCreatedHook = workspace.createdLate.listen([this](auto) { scheduleRebuild(); });
     workspaceRemovedHook = workspace.removed.listen([this](auto) { scheduleRebuild(); });
 
@@ -365,6 +365,7 @@ void CCanvas::onPreRender() {
         settleWindowsOnGrid();
         markBlurDirty();
         redrawAll();
+        focusAfterClose();
         syncSelectionToViewport();
         damage();
         return;

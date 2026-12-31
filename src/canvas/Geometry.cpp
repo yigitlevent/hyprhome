@@ -160,9 +160,9 @@ std::optional<CBox> CCanvas::canvasScreenToWorld(const CBox& screenGlobal, bool 
     return CBox{MONITOR->m_position + HALF + CAMERA + (P0 - HALF) / ZOOM, screenGlobal.size() / ZOOM};
 }
 
-// Whether (nearly) all of a window is on the screens, one or across several,
+// Whether this much of a window, by default nearly all, is on the screens, one or across several,
 // once the canvases have moved to where they are going.
-bool CCanvas::canvasWindowOnScreen(const PHLWINDOW& window) {
+bool CCanvas::canvasWindowOnScreen(const PHLWINDOW& window, double share) {
     double visible = 0.0, area = 0.0;
     for (const auto& overview : canvases()) {
         const auto* CANVAS  = canvasOf(overview);
@@ -176,7 +176,7 @@ bool CCanvas::canvasWindowOnScreen(const PHLWINDOW& window) {
         const auto PART = BOX.intersection(MONITOR->logicalBox());
         visible += PART.width * PART.height;
     }
-    return area > 0.0 && visible >= area * 0.9;
+    return area > 0.0 && visible >= area * share;
 }
 
 CBox CCanvas::canvasDrawnGlobalBox(const PHLWINDOW& window, bool atGoal) const {

@@ -1,5 +1,7 @@
 #include "canvas/Internal.hpp"
 
+#include <hyprland/src/desktop/history/WindowHistoryTracker.hpp>
+
 // Windows opening, closing and getting focus while the canvas is open.
 
 void CCanvas::scheduleRebuild() {
@@ -33,6 +35,7 @@ void CCanvas::onWindowClose(const PHLWINDOW& window) {
         return;
 
     if (window) {
+        closedDialog = Hyprhome::Memory::isDialog(window);
         Hyprhome::Memory::closed(window);
         noteCanvasLayoutChanged();
         g_canvasNativeLayout.erase(window->metadata().stableID());
@@ -46,9 +49,46 @@ void CCanvas::onWindowClose(const PHLWINDOW& window) {
     scheduleRebuild();
 }
 
-void CCanvas::onWindowActive(const PHLWINDOW& window) {
+// Which window gets the keyboard once one closed, with the view staying put: the
+// one under the pointer, else the last used one in view, else none. Typing never
+// goes to a window out of sight.
+void CCanvas::focusAfterClose() {
+    if (!std::exchange(refocusAfterClose, false) || focusedCanvas().get() != this)
+        return;
+
+    // Closing a dialog goes back to its app, wherever the pointer is.
+    const auto CHOSEN = getOverviewWindowToShow(Desktop::focusState()->window());
+    if (closedDialog && shouldShowOverviewWindow(CHOSEN) && canvasWindowOnScreen(CHOSEN, 0.25))
+        return;
+
+    const auto POINTER = g_pInputManager->getMouseCoordsInternal();
+    if (Hyprhome::Config::getCanvasHoverFocus() && canvasAt(POINTER).get() == this && !isPointerOnTopLayer(pMonitor.lock())) {
+        lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
+        if (const auto WINDOW = getOverviewWindowToShow(windowAtOverviewCursor()); shouldShowOverviewWindow(WINDOW)) {
+            canvasAdoptFocus(WINDOW);
+            return;
+        }
+    }
+
+    for (const auto& ref : Desktop::History::windowTracker()->fullHistory() | std::views::reverse) {
+        const auto WINDOW = getOverviewWindowToShow(ref.lock());
+        if (shouldShowOverviewWindow(WINDOW) && canvasWindowOnScreen(WINDOW, 0.25)) {
+            canvasAdoptFocus(WINDOW);
+            return;
+        }
+    }
+
+    closeOnWindow.reset();
+    Desktop::focusState()->fullWindowFocus(nullptr, Desktop::FOCUS_REASON_DESKTOP_STATE_CHANGE);
+    leftUnfocused = true;
+}
+
+void CCanvas::onWindowActive(const PHLWINDOW& window, Desktop::eFocusReason reason) {
     if (closing)
         return;
+
+    if (window)
+        leftUnfocused = false;
 
     unconstrainCanvasWindows();
 
@@ -84,7 +124,12 @@ void CCanvas::onWindowActive(const PHLWINDOW& window) {
         }
 
         // A window already on screen stays where you see it.
-        if (cameraOverview.get() == this && !canvasWindowOnScreen(overviewWindow))
+        const bool AFTERCLOSE =
+            reason == Desktop::FOCUS_REASON_UNMAP_WINDOW_TILING || reason == Desktop::FOCUS_REASON_UNMAP_WINDOW_FLOATING || reason == Desktop::FOCUS_REASON_UNMAP_GROUPED_WINDOW;
+        if (AFTERCLOSE && !Hyprhome::Config::getCanvasFollowOnClose()) {
+            if (shouldShowOverviewWindow(overviewWindow))
+                refocusAfterClose = rebuildPending = true;
+        } else if (cameraOverview.get() == this && !canvasWindowOnScreen(overviewWindow))
             followCanvasWindow(overviewWindow, false);
     }
 

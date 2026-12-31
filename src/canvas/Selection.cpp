@@ -202,6 +202,9 @@ void CCanvas::syncSelectionToViewport() {
     if (const auto FOCUSED = Desktop::focusState()->window(); validMapped(FOCUSED) && isX11Menu(FOCUSED))
         return;
 
+    if (leftUnfocused && !Desktop::focusState()->window())
+        return;
+
     if (images.empty() || viewportCurrentWorkspace >= images.size()) {
         closeOnWindow.reset();
         return;

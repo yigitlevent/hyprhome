@@ -68,6 +68,7 @@ hl.config({
         space_pan = false,
         direct_input = true,
         hover_focus = true,
+        follow_on_close = true, -- false: closing a window leaves the view where it is
         minimap_enabled = true,
         minimap_width = 240,
         minimap_height = 150,

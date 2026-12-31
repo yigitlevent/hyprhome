@@ -106,7 +106,7 @@ class CCanvas : public IOverview {
     // X11 windows: where this canvas draws a window (global logical), and
     // making this canvas the one an X11 window reports its position from.
     CBox        canvasDrawnGlobalBox(const PHLWINDOW& window, bool atGoal = false) const; // atGoal: once the camera has arrived
-    static bool canvasWindowOnScreen(const PHLWINDOW& window);
+    static bool canvasWindowOnScreen(const PHLWINDOW& window, double share = 0.9);
     // Make a window this canvas's selection and focus it, camera untouched.
     void canvasAdoptFocus(const PHLWINDOW& window);
     // At 100%, where windows are drawn 1:1.
@@ -140,7 +140,8 @@ class CCanvas : public IOverview {
 
     void onWindowOpen(const PHLWINDOW& window);
     void onWindowClose(const PHLWINDOW& window);
-    void onWindowActive(const PHLWINDOW& window);
+    void onWindowActive(const PHLWINDOW& window, Desktop::eFocusReason reason);
+    void focusAfterClose();
     void scheduleRebuild();
 
     void rebuildWorkspaceImages();
@@ -251,6 +252,9 @@ class CCanvas : public IOverview {
     size_t                   viewportCurrentWorkspace = 0;
     std::string              canvasPlacementFailure;
     bool                     rebuildPending             = false;
+    bool                     refocusAfterClose          = false; // Hyprland chose a window because one closed
+    bool                     closedDialog               = false;
+    bool                     leftUnfocused              = false; // no window in view to focus: until one is chosen
     bool                     overviewBlurDirty          = true;
     bool                     backdropBlurDirty          = true;
     bool                     overviewBlurStateValid     = false;

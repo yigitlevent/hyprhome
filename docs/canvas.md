@@ -45,6 +45,9 @@ a window, dragging moves it, and the wheel always zooms.
   next monitor. *arrows*
 - **A window focused from elsewhere**, by a dock for example, is brought into view on
   its own monitor. *focus*
+- **Closing a window** moves the view to the next one if that is out of sight. With
+  `canvas.follow_on_close = false` the view stays: the window under the pointer gets the
+  focus, else the last used one in view, else none. *after_close*
 
 ## Finding a window
 
