@@ -10,7 +10,8 @@ void CCanvas::focusScreen() {
 }
 
 void CCanvas::onMouseMove(Event::SCallbackInfo& info) {
-    if (sessionLocked())
+    // Captured by a game: Hyprland puts the pointer back, see canvasLockPosition.
+    if (sessionLocked() || (!g_pointerGrabOverview && canvasCaptor()))
         return;
     const auto INPUTOVERVIEW = canvasAt(g_pInputManager->getMouseCoordsInternal());
 
@@ -104,9 +105,20 @@ void CCanvas::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbac
 
     const bool RELEASESPOINTERGRAB = event.state == WL_POINTER_BUTTON_STATE_RELEASED;
     auto       releasePointerGrab  = Hyprutils::Utils::CScopeGuard([this, RELEASESPOINTERGRAB] {
-        if (RELEASESPOINTERGRAB && g_pointerGrabOverview == this)
+        if (RELEASESPOINTERGRAB && g_pointerGrabOverview == this) {
             g_pointerGrabOverview = nullptr;
+            canvasGiveMouseBack();
+        }
     });
+
+    if (!g_pointerGrabOverview && canvasCaptor()) {
+        if (event.state == WL_POINTER_BUTTON_STATE_PRESSED && (g_pInputManager->getModsFromAllKBs() & Input::HL_MODIFIER_META))
+            canvasTakeMouse();
+        else if (event.state == WL_POINTER_BUTTON_STATE_PRESSED || canvasForwardedPointerButtons.contains(event.button)) {
+            info.cancelled = forwardCanvasPointerButton(event);
+            return;
+        }
+    }
 
     const bool POINTERONTOPLAYER =
         !dragPendingPrimary && !resizePointerDown && !scrollingPanPointerDown && !dragActiveWindow && !resizeActiveWindow && isPointerOnTopLayer(pMonitor.lock());
@@ -353,7 +365,11 @@ void CCanvas::onMouseAxis(const IPointer::SAxisEvent& e, Event::SCallbackInfo& i
     if (info.cancelled || closing || sessionLocked() || canvasAt(g_pInputManager->getMouseCoordsInternal()).get() != this)
         return;
 
-    info.cancelled       = true;
+    info.cancelled = true;
+    if (canvasCaptor()) {
+        forwardCanvasPointerAxis(e);
+        return;
+    }
     const auto MODS      = g_pInputManager->getModsFromAllKBs();
     const bool NAVIGATOR = navigatorOwnsPointer() || canvasTakesScroll();
     const bool WHEEL     = e.source == WL_POINTER_AXIS_SOURCE_WHEEL || e.source == WL_POINTER_AXIS_SOURCE_WHEEL_TILT;

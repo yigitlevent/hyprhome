@@ -25,6 +25,9 @@ means for the things you normally do. The names in *italics* are the tests in
   click still goes to the app. *input*
 - `SUPER` + drag moves a window, `SUPER` + right-drag resizes it. Both snap to the grid
   when you let go (`canvas.snap_enabled`). *input*
+- **A game that captures the mouse** to look around has all of it, `CTRL` + wheel
+  included. Searching, `SUPER` + drag and going to another window free the mouse.
+  *capture*
 - A click on the minimap goes there. *keys*
 
 With `navigator.pointer = true` the mouse is for the canvas instead: a click goes to

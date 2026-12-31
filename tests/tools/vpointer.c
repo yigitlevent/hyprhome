@@ -12,6 +12,10 @@
 //
 // Everything runs in one connection, so a pressed button stays pressed
 // between commands.
+//
+// With - as the only command it reads them from stdin, and prints "done" after
+// every line. The mouse stays connected meanwhile: apps lose the pointer, and what
+// they captured, when a mouse goes away.
 #define _GNU_SOURCE
 #include <linux/input-event-codes.h>
 #include <stdio.h>
@@ -86,6 +90,8 @@ static int press(xkb_keysym_t wanted) {
     return 0;
 }
 
+static int run(struct zwlr_virtual_pointer_v1* pointer, uint32_t W, uint32_t H, int argc, char** argv);
+
 int main(int argc, char** argv) {
     if (argc < 3) {
         fprintf(stderr, "usage: vpointer WIDTH HEIGHT [abs X Y|rel DX DY|down|up|rdown|rup|mdown|mup|wheel N|mods MASK|key NAME|type TEXT|sleep MS]...\n");
@@ -109,8 +115,32 @@ int main(int argc, char** argv) {
         return 1;
     }
     const uint32_t                  W = atoi(argv[1]), H = atoi(argv[2]);
+    int                             result = 0;
+    if (argc == 4 && !strcmp(argv[3], "-")) {
+        static char line[65536];
+        while (!result && fgets(line, sizeof(line), stdin)) {
+            static char* words[16384];
+            int          n = 0;
+            for (char* word = strtok(line, " \n"); word && n < 16384; word = strtok(NULL, " \n"))
+                words[n++] = word;
+            result = run(pointer, W, H, n, words);
+            wl_display_roundtrip(display);
+            puts("done");
+            fflush(stdout);
+        }
+    } else
+        result = run(pointer, W, H, argc - 3, argv + 3);
+    if (result)
+        return result;
+    wl_display_roundtrip(display);
+    zwlr_virtual_pointer_v1_destroy(pointer);
+    wl_display_roundtrip(display);
+    wl_display_disconnect(display);
+    return 0;
+}
 
-    for (int i = 3; i < argc; ++i) {
+static int run(struct zwlr_virtual_pointer_v1* pointer, uint32_t W, uint32_t H, int argc, char** argv) {
+    for (int i = 0; i < argc; ++i) {
         const char* cmd = argv[i];
         if (!strcmp(cmd, "abs") && i + 2 < argc) {
             zwlr_virtual_pointer_v1_motion_absolute(pointer, now_ms(), atoi(argv[i + 1]), atoi(argv[i + 2]), W, H);
@@ -157,9 +187,5 @@ int main(int argc, char** argv) {
         wl_display_flush(display);
         usleep(8000);
     }
-    wl_display_roundtrip(display);
-    zwlr_virtual_pointer_v1_destroy(pointer);
-    wl_display_roundtrip(display);
-    wl_display_disconnect(display);
     return 0;
 }

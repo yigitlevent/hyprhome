@@ -188,14 +188,15 @@ CCanvas* CCanvas::otherCanvasOf(const PHLWINDOW& window) const {
 
 // Hyprland keeps a pointer confinement in the window's real coordinates, which
 // on the canvas are not where it is drawn: the pointer would be trapped
-// somewhere invisible. Release those; a window the canvas does not draw (a
+// somewhere invisible. Release those, but not a game capturing the mouse, which
+// the canvas holds where it is drawn (input/Capture.cpp). A window the canvas does not draw (a
 // fullscreen game on a screen of its own) keeps its own, so its mouse-look
 // stays on it.
 void unconstrainCanvasWindows() {
     const auto CONSTRAINTS = g_pInputManager->m_constraints; // deactivating a one-shot one removes it
     for (const auto& ref : CONSTRAINTS) {
         const auto CONSTRAINT = ref.lock();
-        if (!CONSTRAINT || !CONSTRAINT->isActive())
+        if (!CONSTRAINT || !CONSTRAINT->isActive() || CONSTRAINT->isLocked())
             continue;
         const auto OWNER  = CONSTRAINT->owner();
         const auto WINDOW = OWNER && OWNER->view() ? Desktop::View::CWindow::fromView(OWNER->view()) : nullptr;

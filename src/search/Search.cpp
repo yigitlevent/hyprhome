@@ -72,6 +72,7 @@ bool CCanvas::openNavigator(const std::string& query) {
         return false;
 
     if (!Hyprhome::Navigator::isOpen()) {
+        canvasTakeMouse();
         beginNavigatorSession();
         rememberCamera();
     }
@@ -97,6 +98,7 @@ void CCanvas::endSearch() {
     Hyprhome::Navigator::end();
     returnCamera.reset();
     leaveNavigatorPointer();
+    canvasGiveMouseBack();
     damage();
 }
 
@@ -136,6 +138,7 @@ bool CCanvas::switchWindow(int direction) {
 }
 
 void CCanvas::revealSwitcher() {
+    canvasTakeMouse();
     namespace Navigator = Hyprhome::Navigator;
     if (!Navigator::isOpen() || !Navigator::state().waiting)
         return;

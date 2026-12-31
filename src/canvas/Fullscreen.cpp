@@ -281,6 +281,9 @@ static void canvasFollowMouseBesideCanvas() {
 
 // Pointer moves, from main.cpp's listener; true: the move is undone.
 bool canvasPointerMoved() {
+    if (canvasCaptor())
+        return false;
+    canvasCaptureEnded();
     if (canvasKeepPointerOnFullscreen())
         return true;
     canvasFollowMouseOntoFullscreen();

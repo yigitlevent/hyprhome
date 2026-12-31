@@ -24,6 +24,7 @@ static CFunctionHook* g_pWindowAtHook              = nullptr;
 static CFunctionHook* g_pX11ConfigureHook          = nullptr;
 static CFunctionHook* g_pWarpCursorHook            = nullptr;
 static CFunctionHook* g_pX11ConfigureRequestHook   = nullptr;
+static CFunctionHook* g_pLockPositionHook          = nullptr;
 static CFunctionHook* g_pX11ClientMessageHook      = nullptr;
 
 typedef void (*origRenderWorkspace)(void*, Render::CRenderContext&, PHLMONITOR, PHLWORKSPACE, const Time::steady_tp&, const CBox&);
@@ -65,6 +66,7 @@ bool ensureCanvasHooks() {
     success      = success && g_pX11ConfigureHook->hook();
     success      = success && g_pWarpCursorHook->hook();
     success      = success && g_pX11ConfigureRequestHook->hook();
+    success      = success && g_pLockPositionHook->hook();
 
     if (!success) {
         disableCanvasHooks();
@@ -77,6 +79,8 @@ bool ensureCanvasHooks() {
 }
 
 void disableCanvasHooks() {
+    if (g_pLockPositionHook)
+        g_pLockPositionHook->unhook();
     if (g_pX11ConfigureRequestHook)
         g_pX11ConfigureRequestHook->unhook();
     if (g_pWarpCursorHook)
@@ -324,6 +328,14 @@ static void hkX11ConfigureRequest(void* thisptr, const CBox& box) {
     rc<origX11ConfigureRequest>(g_pX11ConfigureRequestHook->m_original)(thisptr, canvasX11Request(thisptr, box));
 }
 
+// A captured pointer is held where the canvas draws the window; see
+// input/Capture.cpp.
+typedef Vector2D (*origLockPosition)(void*);
+static Vector2D hkLockPosition(void* thisptr) {
+    const auto POSITION = canvasLockPosition(thisptr);
+    return POSITION ? *POSITION : rc<origLockPosition>(g_pLockPositionHook->m_original)(thisptr);
+}
+
 // Hyprland re-applies an X11 app's last fullscreen request on every
 // _NET_WM_STATE message, including ones about something else: a game
 // flashing for attention when combat starts would drop out of the fullscreen
@@ -464,6 +476,9 @@ void createHooks() {
     g_pWarpCursorHook   = HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("warpCursor", {"CWindow::warpCursor("}), rc<void*>(hkWarpCursor));
     g_pX11ConfigureRequestHook =
         HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("onConfigureRequest", {"CWindow::onConfigureRequest("}), rc<void*>(hkX11ConfigureRequest));
+
+    g_pLockPositionHook =
+        HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("logicPositionHint", {"CPointerConstraint::logicPositionHint("}), rc<void*>(hkLockPosition));
 
     g_pX11ClientMessageHook = HyprlandAPI::createFunctionHook(HYPRHOME_HANDLE, findFnOrThrow("handleClientMessage", {"CXWM::handleClientMessage("}), rc<void*>(hkX11ClientMessage));
     if (!g_pX11ClientMessageHook || !g_pX11ClientMessageHook->hook())

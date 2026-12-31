@@ -67,6 +67,12 @@ void CCanvas::forwardCanvasPointerMotion(uint32_t timeMs) {
     if (!Hyprhome::Config::getCanvasDirectInput() || spacePanHeld || scrollingPanPointerDown || dragActiveWindow || resizeActiveWindow)
         return;
 
+    if (const auto CAPTOR = canvasCaptor()) {
+        canvasForwardedPointerWindow  = CAPTOR;
+        canvasForwardedPointerSurface = g_pSeatManager->m_state.pointerFocus;
+        return;
+    }
+
     CBox       BOX;
     Vector2D   WINDOWLOCAL;
     Vector2D   SURFACELOCAL;

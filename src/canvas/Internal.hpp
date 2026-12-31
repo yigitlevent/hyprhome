@@ -145,6 +145,13 @@ bool isPointerOnTopLayer(PHLMONITOR monitor);
 bool sessionLocked();
 bool canvasCursorHidden();
 
+// input/Capture.cpp
+PHLWINDOW               canvasCaptor(); // the window that has captured the mouse
+void                    canvasCaptureEnded();
+std::optional<Vector2D> canvasLockPosition(void* constraint);
+void                    canvasTakeMouse();
+void                    canvasGiveMouseBack();
+
 // canvas/Canvas.cpp
 void        removeOverview(CCanvas* overview);
 CCanvas*    canvasOf(const SP<IOverview>& overview);
