@@ -76,9 +76,9 @@ them there.
 keys (`SUPER + J`, `P`, `G`, `1` to `0`) work as usual without a canvas and do
 nothing on one.
 
-**Mouse:** drag empty space to move the canvas, and use the wheel there to zoom.
-`CTRL` + wheel zooms anywhere. Move a window by its title bar, or anywhere in it
-with `SUPER` held (`SUPER` + right button resizes).
+**Mouse:** drag empty space to move the canvas, and use the wheel there to zoom. With
+`CTRL` held both work over windows too. Move a window by its title bar, or anywhere in
+it with `SUPER` held (`SUPER` + right button resizes).
 
 **What it remembers**, also after a restart (`remember_layout`):
 

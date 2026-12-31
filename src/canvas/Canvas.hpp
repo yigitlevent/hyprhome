@@ -354,6 +354,7 @@ class CCanvas : public IOverview {
     bool                         closing                    = false;
     bool                         closeApplied               = false; // close() has run its teardown; guards against double-invocation
     bool                         spacePanHeld               = false;
+    bool                         ctrlPan                    = false; // CTRL + main button is down: a pan, or a click for the app
     bool                         canvasPinching             = false;
     bool                         canvasArrangeButtonPressed = false;
     float                        canvasPinchStartZoom       = 1.F;

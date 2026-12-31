@@ -52,7 +52,7 @@ void CCanvas::onMouseMove(Event::SCallbackInfo& info) {
 
     if (dragPendingPrimary) {
         if (!dragActiveWindow && !scrollingPanPointerDown && dragStartMouseLocal.distanceSq(lastMousePosLocal) > DRAGTHRESHOLDSQ) {
-            if (spacePanHeld)
+            if (spacePanHeld || ctrlPan)
                 beginScrollingPanAtPoint(dragStartMouseLocal);
             else if (!INVERT_DRAG_MODE) {
                 // Zoomed out, empty canvas is something you grab and
@@ -134,7 +134,12 @@ void CCanvas::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbac
     // The middle button is for the app too, unless it is set to move windows.
     const bool MOVESWINDOWS = event.button == BTN_MIDDLE && Hyprhome::Config::getDragMode() == 1;
     const auto MODS         = g_pInputManager->getModsFromAllKBs();
-    const bool WINDOWGESTURE{MODS & (Input::HL_MODIFIER_META | Input::HL_MODIFIER_ALT)};
+    const bool WINDOWGESTURE{MODS & Input::HL_MODIFIER_META};
+    // CTRL + drag moves the canvas from anywhere. Without moving it is a click
+    // for the app, which gets it when the button comes up.
+    if (event.button == MAIN && event.state == WL_POINTER_BUTTON_STATE_PRESSED)
+        ctrlPan = (MODS & Input::HL_MODIFIER_CTRL) && !(MODS & (Input::HL_MODIFIER_META | Input::HL_MODIFIER_ALT | Input::HL_MODIFIER_SHIFT));
+    const bool PANS = event.button == MAIN && ctrlPan;
 
     const auto MONITOR       = pMonitor.lock();
     const auto RAWLOCAL      = MONITOR ? (g_pInputManager->getMouseCoordsInternal() - MONITOR->m_position) * MONITOR->m_scale : lastMousePosLocal;
@@ -213,7 +218,8 @@ void CCanvas::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbac
         return;
     }
 
-    if (!MOVESWINDOWS && !WINDOWGESTURE && !navigatorOwnsPointer() && (event.state == WL_POINTER_BUTTON_STATE_PRESSED || canvasForwardedPointerButtons.contains(event.button))) {
+    if (!MOVESWINDOWS && !WINDOWGESTURE && !PANS && !navigatorOwnsPointer() &&
+        (event.state == WL_POINTER_BUTTON_STATE_PRESSED || canvasForwardedPointerButtons.contains(event.button))) {
         info.cancelled = forwardCanvasPointerButton(event);
         if (info.cancelled)
             return;
@@ -285,6 +291,15 @@ void CCanvas::onCanvasButton(const IPointer::SButtonEvent& event) {
         const bool WASPANNING = scrollingPanPointerDown;
         if (scrollingPanPointerDown)
             endScrollingPan();
+
+        if (std::exchange(ctrlPan, false) && !WASPANNING && !navigatorOwnsPointer()) {
+            clearDragPending();
+            auto press  = event;
+            press.state = WL_POINTER_BUTTON_STATE_PRESSED;
+            if (forwardCanvasPointerButton(press))
+                forwardCanvasPointerButton(event);
+            return;
+        }
 
         finishWindowDragOrClick(event.button, !WASPANNING);
         return;
