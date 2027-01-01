@@ -91,12 +91,13 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
             overview->damage();
     });
 
-    // hyprctl hyprhome: the canvases' state as JSON, for scripts and tests.
+    // hyprctl hyprhome: the canvases' state as JSON, for scripts and tests, and
+    // the settings for a bar.
     g_stateCommand = HyprlandAPI::registerHyprCtlCommand(HYPRHOME_HANDLE,
                                                          IPC::Socket1::SCommand{
                                                              .name    = "hyprhome",
-                                                             .match   = IPC::Socket1::COMMAND_MATCH_EXACT,
-                                                             .handler = [](const IPC::Socket1::SRequest&) -> IPC::Socket1::SResponse { return canvasStateJson(); },
+                                                             .match   = IPC::Socket1::COMMAND_MATCH_PREFIX,
+                                                             .handler = [](const IPC::Socket1::SRequest& request) -> IPC::Socket1::SResponse { return canvasCommand(request.command); },
                                                          });
 
     registerActions();

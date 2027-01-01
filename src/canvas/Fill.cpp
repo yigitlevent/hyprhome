@@ -13,7 +13,7 @@ struct SCanvasFill {
 static std::unordered_map<const Desktop::View::CWindow*, SCanvasFill> g_canvasFill;
 static std::string                                                    canvasFillJson();
 
-std::string canvasStateJson() {
+static std::string canvasStateJson() {
     std::string screens, fullscreen;
     for (const auto& overview : canvases()) {
         const auto* CANVAS  = canvasOf(overview);
@@ -34,6 +34,29 @@ std::string canvasStateJson() {
     const auto SELECTED = Hyprhome::Navigator::isOpen() ? Hyprhome::Navigator::selectedWindow() : PHLWINDOW{};
     return std::format("{{\"screens\": [{}], \"fullscreen\": [{}], \"filled\": [{}], \"selected\": {}}}\n", screens, fullscreen, canvasFillJson(),
                        jsonString(SELECTED ? SELECTED->metadata().title() : ""));
+}
+
+// What follows hyprctl: hyprhome, hyprhome settings, or hyprhome set KEY VALUE.
+std::string canvasCommand(const std::string& request) {
+    std::istringstream stream{request};
+    std::string        name, action, key, value, more;
+    stream >> name >> action >> key >> value >> more;
+    if (name == "hyprhome" && action.empty())
+        return canvasStateJson();
+    if (action == "settings" && key.empty())
+        return Hyprhome::Tuning::json();
+    if (action != "set" || value.empty() || !more.empty())
+        return "expected: hyprhome [settings | set KEY VALUE]\n";
+    if (const auto ERROR = Hyprhome::Tuning::setFromText(key, value); !ERROR.empty())
+        return ERROR + "\n";
+    Hyprhome::Navigator::touch();
+    for (const auto& overview : canvases()) {
+        if (auto* canvas = canvasOf(overview)) {
+            canvas->markBlurDirty();
+            canvas->damage();
+        }
+    }
+    return "ok\n";
 }
 
 // False only when no canvas desktop is running (the key then does what it

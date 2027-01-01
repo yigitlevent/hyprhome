@@ -3,6 +3,7 @@
 #include "settings/Tuning.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -20,6 +21,8 @@
 
 #include "settings/Config.hpp"
 #include "canvas/IOverview.hpp"
+
+std::string jsonString(const std::string& text); // canvas/Canvas.cpp
 
 namespace Hyprhome::Tuning {
     namespace {
@@ -228,7 +231,7 @@ namespace Hyprhome::Tuning {
             entries[key] = value;
 
             std::ostringstream out;
-            out << "-- Written by the hyprhome tuner (Ctrl+, in the zoomed-out canvas).\n"
+            out << "-- Written by the hyprhome tuner, when a setting is changed live.\n"
                    "-- Applied after hyprhome.lua, so these win. Delete a line to hand\n"
                    "-- that setting back to hyprhome.lua.\n"
                    "return {\n";
@@ -483,5 +486,44 @@ namespace Hyprhome::Tuning {
         else
             return {};
         return (base / "hypr" / "hyprhome-tuning.lua").string();
+    }
+
+    std::string json() {
+        static constexpr const char* KINDS[] = {"number", "whole", "switch", "color"};
+        std::string                  out;
+        for (const auto& param : PARAMS) {
+            const auto  VALUE = param.kind == COLOR ? jsonString(presetValue(text(param)).value_or(text(param))) : luaValue(param, get(param));
+            std::string choices;
+            for (const auto* choice : param.choices)
+                choices += (choices.empty() ? "" : ", ") + jsonString(choice);
+            out += std::format("{}{{\"key\": {}, \"section\": {}, \"name\": {}, \"about\": {}, \"kind\": \"{}\", \"value\": {}, \"min\": {}, \"max\": {}, \"step\": {}, "
+                               "\"unit\": {}, \"choices\": [{}]}}",
+                               out.empty() ? "" : ",\n ", jsonString(param.key), jsonString(param.section), jsonString(param.label), jsonString(param.description),
+                               param.choices.empty() ? KINDS[sc<int>(param.kind)] : "choice", VALUE, param.min, param.max, param.step, jsonString(param.unit), choices);
+        }
+        return "[" + out + "]\n";
+    }
+
+    std::string setFromText(std::string_view key, std::string value) {
+        const auto* PARAM = find(key);
+        if (!PARAM)
+            return std::format("there is no setting {}", key);
+        if (PARAM->kind == COLOR) {
+            value = lowerAscii(value);
+            static const std::regex HEX{"#[0-9a-f]{6}"};
+            if (presetIndex(value) < 0 && !std::regex_match(value, HEX))
+                return "expected a color: #rrggbb, a preset or auto";
+            assignText(*PARAM, value);
+            return {};
+        }
+        if (PARAM->kind == BOOL && (value == "true" || value == "false")) {
+            set(*PARAM, value == "true");
+            return {};
+        }
+        double number = 0;
+        if (const auto [END, ERROR] = std::from_chars(value.data(), value.data() + value.size(), number); ERROR != std::errc{} || END != value.data() + value.size())
+            return PARAM->kind == BOOL ? "expected true or false" : "expected a number";
+        set(*PARAM, number);
+        return {};
     }
 }

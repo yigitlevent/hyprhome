@@ -206,7 +206,7 @@ void                 canvasReleaseX11Windows();
 void                 canvasPlaceX11Menu(const PHLWINDOW& window);
 
 // canvas/Fill.cpp
-std::string         canvasStateJson();
+std::string         canvasCommand(const std::string& request);
 bool                canvasTogglePin(PHLWINDOW window);
 bool                canvasToggleFill(PHLWINDOW window);
 std::optional<CBox> canvasBoxBeforeFill(const PHLWINDOW& window); // only while it fills the screen

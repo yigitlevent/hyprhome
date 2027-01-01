@@ -62,6 +62,22 @@ Three fingers up then open the canvas. `mods = "SUPER"` makes it need a key as w
 
 `view` is the part of the canvas you see: x, y, width and height.
 
+## Settings
+
+`hyprctl hyprhome settings` prints the settings that can be changed live, as a JSON
+list:
+
+```json
+[{"key": "canvas:grid_size", "section": "Grid", "name": "Spacing", "about": "Distance between grid marks; windows snap to it",
+  "kind": "whole", "value": 30, "min": 24, "max": 400, "step": 2, "unit": "px", "choices": []}]
+```
+
+`kind` is `number`, `whole`, `switch`, `choice` or `color`. A choice is the number of one of
+the `choices`, starting at `min`. With the unit `%`, 1 is 100%.
+
+`hyprctl hyprhome set canvas:grid_size 40` changes one and prints `ok`, or what is wrong. It
+shows right away and is kept in `hyprhome-tuning.lua`.
+
 ## Login restore
 
 `hyprhome-restore` is in `~/.local/share/hyprhome`.

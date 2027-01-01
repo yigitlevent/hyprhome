@@ -121,6 +121,7 @@ namespace Hyprhome::Navigator {
     // saves to the tuning file; each returns whether anything changed.
     void openTuner();
     void closeTuner();
+    void touch(); // something it shows has changed
     bool tunerAppend(const std::string& utf8);
     bool tunerPop();
     bool tunerClear();

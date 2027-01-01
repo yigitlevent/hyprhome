@@ -63,4 +63,10 @@ namespace Hyprhome::Tuning {
     std::optional<std::string> presetValue(std::string_view name);
 
     std::string filePath();
+
+    // For hyprctl, so a bar or script can offer these settings as well: all of
+    // them as JSON, and setting one. A value is written as in JSON, a choice as
+    // its number, a color as #rrggbb, a preset or auto. Returns what is wrong.
+    std::string json();
+    std::string setFromText(std::string_view key, std::string value);
 }
