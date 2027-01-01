@@ -98,9 +98,16 @@ can't be resized, or that fills the screen (`SUPER + T`), keeps its size.
 Everything is in `~/.config/hypr/hyprhome.lua`, with comments. Hyprland uses it as
 soon as you save it.
 
-You can also change the look while you watch: press `CTRL + ,` while finding,
-pick a setting with `↑` `↓` and change it with `←` `→`. Those changes are kept in
-`hyprhome-tuning.lua` next to it.
+You can also change the look while you watch, with the `tune` action on a key you
+like:
+
+```lua
+hl.bind("SUPER + CTRL + T", function() hl.plugin.hyprhome.canvas("tune")() end)
+```
+
+Pick a setting with `↑` `↓` and change it with `←` `→`. Those changes are kept in
+`hyprhome-tuning.lua` next to it. A bar can offer the same settings, see
+[docs/scripting.md](docs/scripting.md#settings).
 
 ### Login restore
 

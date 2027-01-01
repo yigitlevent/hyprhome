@@ -265,18 +265,7 @@ bool CCanvas::navigatorKeyAction(uint32_t keysym, Input::ModifierMask mods, cons
         return true;
     }
 
-    // Ctrl+, opens the live tuner (the usual settings chord); in it the keys
-    // pick and adjust settings instead of windows.
-    if (CTRL && !ALT && !STATE.switcher && (keysym == XKB_KEY_comma || keysym == XKB_KEY_less)) {
-        if (repeat)
-            return true;
-        if (STATE.tuner)
-            Navigator::closeTuner();
-        else
-            Navigator::openTuner();
-        damage();
-        return true;
-    }
+    // In the live tuner the keys pick and adjust settings instead of windows.
     if (STATE.tuner)
         return tunerKeyAction(keysym, mods, text);
 

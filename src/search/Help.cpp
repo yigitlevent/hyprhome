@@ -38,7 +38,7 @@ namespace Hyprhome::Hud {
             static const std::vector<SHelpSection> SECTIONS{
                 {"View", {{"←→↑↓", "Nearest that way"}, {"⌃ ←→↑↓", "Pan"}, {"⌃+ ⌃−", "Zoom"}, {"⌃0", "Fit everything"}, {"⌃F", "Frame selection"}}},
                 {"Arrange", {{"⇧ ←→↑↓", "Nudge window"}, {"⌃A", "Tidy all"}, {"⌃Z ⌃⇧Z", "Undo / redo"}}},
-                {"Anywhere", {{"Alt ⇥", "Recent windows"}, {"Super ⇧ ←→", "Move window"}, {"⌃,", "Tune the look"}}},
+                {"Anywhere", {{"Alt ⇥", "Recent windows"}, {"Super ⇧ ←→", "Move window"}}},
             };
             return SECTIONS;
         }

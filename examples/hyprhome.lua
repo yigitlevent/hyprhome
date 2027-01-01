@@ -4,7 +4,7 @@
 --   SUPER + CTRL + SHIFT + G  the canvas on every monitor
 --   SUPER + CTRL + F          find a window: type, Enter goes there, Escape goes back
 --   SUPER + CTRL + A / Z      tidy the canvas up / undo
---   CTRL + ,                  (while finding) change the look live; F1 lists the keys
+--                             F1 lists the keys while finding
 --
 -- Save this file and Hyprland uses it at once. What you change live is saved to
 -- hyprhome-tuning.lua next to this file, and is applied last.
