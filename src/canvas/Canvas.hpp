@@ -173,6 +173,7 @@ class CCanvas : public IOverview {
     bool               showsNavigatorHud() const;
     void               updateNavigatorHover();
     void               updateCanvasCursor();
+    void               pointerLeft();
     void               leaveNavigatorPointer();
     Vector2D           canvasCameraOffsetFor(const PHLWINDOW& window, float zoom, bool navigating) const;
     void               renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW window, const CBox& windowBox);

@@ -54,6 +54,24 @@ with Desk("leaving", "hl.config({ input = { follow_mouse = 1 } })") as d:
         onto("one")
         d.input("down", "sleep", 60, "up", "sleep", 200)
         check("  a click is for the window under it", d.focused() == "one", d.focused())
+
+    for name in ("one", "two"):
+        seen = hover([name, "side", name, "side", name])
+        check(f"from {name} to another screen and back", seen == [name, "side", name, "side", name], seen)
+    hold_and_leave("two", "side", "down", "up")
+    seen = hover(["two"])
+    check("also when a button was let go there", seen == ["two"], seen)
+
+    # Another canvas there
+    d.canvas("open HDMI-A-2")
+    onto_side = d.shown_at("side", "HDMI-A-2")
+    onto("two")
+    d.input("down", "sleep", 80)
+    d.cursor(onto_side)
+    d.input("rel", 3, 3, "sleep", 80, "up", "sleep", 150, "rel", 3, 3, "sleep", 150)
+    check("onto another canvas", d.focused() == "side", d.focused())
+    seen = hover(["two", "one", "two"])
+    check("and back from it", seen == ["two", "one", "two"], seen)
     check("still running", d.alive())
     mouse.stdin.close()
 finish()

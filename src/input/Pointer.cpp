@@ -9,6 +9,15 @@ void CCanvas::focusScreen() {
         Desktop::focusState()->rawMonitorFocus(MONITOR);
 }
 
+// The pointer is on another screen. When it comes back, also onto the same
+// window, that one gets the focus again.
+void CCanvas::pointerLeft() {
+    if (!canvasForwardedPointerButtons.empty())
+        return;
+    canvasForwardedPointerWindow.reset();
+    canvasForwardedPointerSurface.reset();
+}
+
 void CCanvas::onMouseMove(Event::SCallbackInfo& info) {
     // Captured by a game: Hyprland puts the pointer back, see canvasLockPosition.
     if (sessionLocked())
@@ -21,6 +30,8 @@ void CCanvas::onMouseMove(Event::SCallbackInfo& info) {
     // On a screen without a canvas the apps have the cursor to themselves.
     if (!g_pointerGrabOverview && !INPUTOVERVIEW)
         setCanvasCursor("");
+    if (!g_pointerGrabOverview && INPUTOVERVIEW.get() != this)
+        pointerLeft();
 
     if (closing || (g_pointerGrabOverview && g_pointerGrabOverview != this) || (!g_pointerGrabOverview && INPUTOVERVIEW.get() != this))
         return;
@@ -103,8 +114,11 @@ void CCanvas::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbac
     // Wherever a button is let go, it is up: also over another screen or the
     // lock screen. Else the pointer would stay with the window it was pressed on.
     auto letGo = Hyprutils::Utils::CScopeGuard([this, &event] {
-        if (event.state == WL_POINTER_BUTTON_STATE_RELEASED)
-            canvasForwardedPointerButtons.erase(event.button);
+        if (event.state != WL_POINTER_BUTTON_STATE_RELEASED)
+            return;
+        canvasForwardedPointerButtons.erase(event.button);
+        if (canvasAt(g_pInputManager->getMouseCoordsInternal()).get() != this)
+            pointerLeft();
     });
     if (info.cancelled || sessionLocked())
         return;
