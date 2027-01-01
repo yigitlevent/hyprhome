@@ -236,7 +236,7 @@ bool CCanvas::canvasTakesScroll() {
 // own, a text beam). The override is global, as is what the canvases last
 // set (g_canvasCursorShape), so the canvas only sets one while it is using
 // the pointer itself.
-void CCanvas::setCanvasCursor(const std::string& shape) {
+void setCanvasCursor(const std::string& shape) {
     if (shape == g_canvasCursorShape)
         return;
     g_canvasCursorShape = shape;
@@ -244,4 +244,15 @@ void CCanvas::setCanvasCursor(const std::string& shape) {
         Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_SPECIAL_ACTION);
     else
         Pointer::Cursor::overrideController->setOverride(shape, Pointer::Cursor::CURSOR_OVERRIDE_SPECIAL_ACTION);
+}
+
+// An arrow over empty canvas and a hand while something is dragged. Over a
+// window its app picks the cursor, or hides it.
+void CCanvas::updateCanvasCursor() {
+    if (dragActiveWindow || scrollingPanPointerDown)
+        setCanvasCursor("grabbing");
+    else if (canvasCaptor() || canvasForwardedPointerWindow || isPointerOnTopLayer(pMonitor.lock()))
+        setCanvasCursor("");
+    else
+        setCanvasCursor("left_ptr");
 }

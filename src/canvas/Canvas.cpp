@@ -177,8 +177,9 @@ CCanvas::CCanvas(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) : st
     workspaceCreatedHook = workspace.createdLate.listen([this](auto) { scheduleRebuild(); });
     workspaceRemovedHook = workspace.removed.listen([this](auto) { scheduleRebuild(); });
 
-    // The canvas desktop at 100% leaves the cursor to the apps under it.
-    setCanvasCursor("left_ptr");
+    // Otherwise the first movement of the mouse says whose cursor it is.
+    if (navigatorOwnsPointer())
+        setCanvasCursor("left_ptr");
 
     redrawAll();
 

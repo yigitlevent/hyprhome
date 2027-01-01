@@ -155,6 +155,7 @@ bool isPointOnTopLayer(PHLMONITOR monitor, const Vector2D& MOUSECOORDS);
 bool isPointerOnTopLayer(PHLMONITOR monitor);
 bool sessionLocked();
 bool canvasCursorHidden();
+void setCanvasCursor(const std::string& shape);
 
 // input/Capture.cpp
 PHLWINDOW               canvasCaptor(); // the window that has captured the mouse

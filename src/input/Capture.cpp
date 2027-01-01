@@ -37,6 +37,7 @@ static Vector2D capturePoint(const PHLWINDOW& window) {
     if (!g_point || g_captor.lock() != window) {
         g_captor = window;
         g_point  = g_pInputManager->getMouseCoordsInternal();
+        setCanvasCursor("");
     }
     for (const auto& overview : canvases()) {
         const auto* CANVAS  = canvasOf(overview);

@@ -257,7 +257,7 @@ void CCanvas::updateNavigatorHover() {
             navigatorHoverWindow.reset();
             damage();
         }
-        setCanvasCursor("");
+        updateCanvasCursor();
         return;
     }
 
@@ -285,5 +285,5 @@ void CCanvas::leaveNavigatorPointer() {
     hoverFocusSettleSeen = false;
     hoverFocusSettleWindow.reset();
     navigatorHoverWindow.reset();
-    setCanvasCursor("");
+    updateCanvasCursor();
 }

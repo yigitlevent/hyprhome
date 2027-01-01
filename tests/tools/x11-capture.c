@@ -6,7 +6,8 @@
 //   free      let it go
 //
 // It prints "moved X Y" with the sum of the raw movement it got while it had
-// captured the mouse, "press N", and "focus in" and "focus out".
+// captured the mouse, "press N", and "focus in" and "focus out". Its cursor is a
+// solid cyan square, so a screenshot shows whether its own cursor is on screen.
 //
 //   x11-capture TITLE [now] < commands     now: capture as soon as it opens
 #include <X11/Xatom.h>
@@ -20,7 +21,7 @@
 
 static Display* d;
 static Window   w;
-static Cursor   hidden;
+static Cursor   shown, hidden;
 static int      captured = 0, focused = 0, width = 600, height = 400;
 
 static void grab(void) {
@@ -38,7 +39,7 @@ static void capture(void) {
 static void release(void) {
     captured = 0;
     XUngrabPointer(d, CurrentTime);
-    XUndefineCursor(d, w);
+    XDefineCursor(d, w, shown);
     XFlush(d);
 }
 
@@ -63,6 +64,14 @@ int main(int argc, char** argv) {
     Pixmap map      = XCreateBitmapFromData(d, w, empty, 1, 1);
     XColor black    = {0};
     hidden          = XCreatePixmapCursor(d, map, map, &black, &black, 0, 0);
+
+    Pixmap   shape = XCreatePixmap(d, w, 24, 24, 1);
+    GC       gc    = XCreateGC(d, shape, 0, NULL);
+    XSetForeground(d, gc, 1);
+    XFillRectangle(d, shape, gc, 0, 0, 24, 24);
+    XColor cyan = {.green = 65535, .blue = 65535};
+    shown       = XCreatePixmapCursor(d, shape, shape, &cyan, &cyan, 12, 12);
+    XDefineCursor(d, w, shown);
 
     unsigned char bits[XIMaskLen(XI_RawMotion)] = {0};
     XISetMask(bits, XI_RawMotion);

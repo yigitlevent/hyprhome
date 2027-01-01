@@ -11,9 +11,16 @@ void CCanvas::focusScreen() {
 
 void CCanvas::onMouseMove(Event::SCallbackInfo& info) {
     // Captured by a game: Hyprland puts the pointer back, see canvasLockPosition.
-    if (sessionLocked() || (!g_pointerGrabOverview && canvasCaptor()))
+    if (sessionLocked())
         return;
+    if (!g_pointerGrabOverview && canvasCaptor()) {
+        setCanvasCursor("");
+        return;
+    }
     const auto INPUTOVERVIEW = canvasAt(g_pInputManager->getMouseCoordsInternal());
+    // On a screen without a canvas the apps have the cursor to themselves.
+    if (!g_pointerGrabOverview && !INPUTOVERVIEW)
+        setCanvasCursor("");
 
     if (closing || (g_pointerGrabOverview && g_pointerGrabOverview != this) || (!g_pointerGrabOverview && INPUTOVERVIEW.get() != this))
         return;
@@ -37,8 +44,10 @@ void CCanvas::onMouseMove(Event::SCallbackInfo& info) {
         return true;
     };
 
-    if (!dragPendingPrimary && !resizePointerDown && !scrollingPanPointerDown && !dragActiveWindow && !resizeActiveWindow && isPointerOnTopLayer(pMonitor.lock()))
+    if (!dragPendingPrimary && !resizePointerDown && !scrollingPanPointerDown && !dragActiveWindow && !resizeActiveWindow && isPointerOnTopLayer(pMonitor.lock())) {
+        setCanvasCursor("");
         return;
+    }
 
     if (canvasArrangeButtonPressed) {
         info.cancelled = true;
@@ -86,6 +95,8 @@ void CCanvas::onMouseMove(Event::SCallbackInfo& info) {
         updateNavigatorHover();
     else if (!dragPendingPrimary && !resizePointerDown && !scrollingPanPointerDown && !dragActiveWindow && !resizeActiveWindow)
         forwardCanvasPointerMotion();
+    if (!navigatorOwnsPointer())
+        updateCanvasCursor();
 }
 
 void CCanvas::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbackInfo& info) {
@@ -254,6 +265,7 @@ void CCanvas::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbac
     g_pInputManager->releaseAllMouseButtons();
 
     onCanvasButton(event);
+    updateNavigatorHover();
 }
 
 // Dragging, resizing and panning.

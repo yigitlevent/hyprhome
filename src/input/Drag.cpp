@@ -185,6 +185,7 @@ bool CCanvas::handOffWindowDrag() {
     const uint32_t BUTTON = clientGestureButton ? clientGestureButton : (Hyprhome::Config::getLeftHanded() ? BTN_RIGHT : BTN_LEFT);
 
     clearDragPending();
+    setCanvasCursor(""); // Hyprland sets its own for the rest of the drag
     clientGestureButton   = 0;
     g_pointerGrabOverview = nullptr;
     if (WINDOW->layoutTarget())

@@ -104,6 +104,7 @@ void CCanvas::beginScrollingPan() {
 void CCanvas::endScrollingPan() {
     scrollingPanPointerDown    = false;
     scrollingPanLastMouseLocal = Vector2D{};
+    updateNavigatorHover();
 }
 
 // Where the camera is heading, or will return to after a search.
