@@ -59,6 +59,17 @@ with Desk("input") as d:
     d.input("wheel", -1, "sleep", 20, "wheel", -1)
     time.sleep(.6)
     check("the wheel over empty space zooms out and in", out < z < zoom(), (z, out, zoom()))
+    if shutil.which("slurp"):
+        z = zoom()
+        cover = subprocess.Popen(["slurp"], env=d.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(.8)
+        d.input("rel", 2, 2, "sleep", 60, "wheel", 1, "sleep", 20, "wheel", 1, "sleep", 400)
+        check("over a menu or the bar it is for that", zoom() == z and cover.poll() is None, (z, zoom(), cover.poll()))
+        cover.terminate()
+        cover.wait(5)
+        time.sleep(.3)
+    else:
+        print("SKIP the wheel over a menu, slurp is not installed")
     check("and the app gets none of it", not app_saw())
     d.input("wheel", 1, "sleep", 20, "wheel", 1)
     time.sleep(.5)

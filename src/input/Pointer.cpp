@@ -396,6 +396,9 @@ void CCanvas::onCanvasButton(const IPointer::SButtonEvent& event) {
 void CCanvas::onMouseAxis(const IPointer::SAxisEvent& e, Event::SCallbackInfo& info) {
     if (info.cancelled || closing || sessionLocked() || canvasAt(g_pInputManager->getMouseCoordsInternal()).get() != this)
         return;
+    // Over the bar or a menu it scrolls that
+    if (!canvasCaptor() && isPointerOnTopLayer(pMonitor.lock()))
+        return;
 
     info.cancelled = true;
     if (canvasCaptor()) {
