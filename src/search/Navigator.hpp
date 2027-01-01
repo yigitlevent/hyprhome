@@ -117,7 +117,7 @@ namespace Hyprhome::Navigator {
     void markConsumed(uint32_t keycode);
     bool takeConsumed(uint32_t keycode);
 
-    // The live tuner (Ctrl+, in the navigator). Adjusting applies at once and
+    // The live tuner (the tune action). Adjusting applies at once and
     // saves to the tuning file; each returns whether anything changed.
     void openTuner();
     void closeTuner();

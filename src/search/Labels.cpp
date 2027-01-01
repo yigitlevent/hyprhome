@@ -83,7 +83,7 @@ namespace Hyprhome::Hud {
         } else if (STATE.switcher)
             blocks[2].lines.push_back({K("⇥", "Next") + "   " + K("⇧⇥", "Back") + "   " + K("Esc", "Cancel"), THEME.textDim});
         else
-            blocks[2].lines.push_back({K("↵", "Go") + "   " + K("⇥", "Next") + "   " + K("⇧↵", "Bring here") + "   " + K("⌃0", "Fit all") + "   " + K("⌃,", "Tune") + "   " +
+            blocks[2].lines.push_back({K("↵", "Go") + "   " + K("⇥", "Next") + "   " + K("⇧↵", "Bring here") + "   " + K("⌃0", "Fit all") + "   " +
                                            K("F1", "Keys") + "   " + K("Esc", "Back"),
                                        THEME.textDim});
 
