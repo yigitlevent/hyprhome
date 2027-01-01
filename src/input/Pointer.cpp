@@ -100,6 +100,12 @@ void CCanvas::onMouseMove(Event::SCallbackInfo& info) {
 }
 
 void CCanvas::onMouseButton(const IPointer::SButtonEvent& event, Event::SCallbackInfo& info) {
+    // Wherever a button is let go, it is up: also over another screen or the
+    // lock screen. Else the pointer would stay with the window it was pressed on.
+    auto letGo = Hyprutils::Utils::CScopeGuard([this, &event] {
+        if (event.state == WL_POINTER_BUTTON_STATE_RELEASED)
+            canvasForwardedPointerButtons.erase(event.button);
+    });
     if (info.cancelled || sessionLocked())
         return;
 
