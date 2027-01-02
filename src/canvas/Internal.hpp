@@ -161,6 +161,7 @@ void setCanvasCursor(const std::string& shape);
 PHLWINDOW               canvasCaptor(); // the window that has captured the mouse
 void                    canvasCaptureEnded();
 std::optional<Vector2D> canvasLockPosition(void* constraint);
+bool                    canvasKeepPointerConfined();
 void                    canvasTakeMouse();
 void                    canvasGiveMouseBack();
 

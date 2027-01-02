@@ -124,6 +124,60 @@ with Desk("capture") as d:
         check(f"captured right away with the pointer over {over}", abs(got - 1500) < 30 and away < 3, (got, away, d.focused(), game.lines()[:4]))
         d.close(f"early{number}")
     d.canvas("off all")
+
+    # ---- a fullscreen game that only keeps the pointer on its screen, beside a canvas
+    def edges():
+        """How far the pointer gets when pushed left and then right."""
+        reached = []
+        for way in (-40, 40):
+            d.input(*["rel", way, 0, "sleep", 5] * 100, "sleep", 200)
+            reached.append(pointer()[0])
+        return reached
+
+    def confined(reached):
+        return abs(reached[0] - m["x"]) <= 1 and abs(reached[1] - (m["x"] + m["width"] - 1)) <= 1
+
+    d.do("hl.config({ input = { follow_mouse = 1 } })")
+    d.open("right", 3)
+    for opened in ("first", "second", "on both screens"):
+        if opened != "second":
+            d.canvas("open DP-2")
+        if opened == "on both screens": # the game's canvas steps aside for it
+            d.canvas("open DP-1")
+        name = f"strategy-{opened.split()[0]}"
+        game = Game(d, name)
+        d.focus(name)
+        d.do(f"hl.dsp.window.float({{ action = 'set', {d.target(name)} }})") # as real ones are
+        d.do(f"hl.dsp.window.fullscreen({{ mode = 'fullscreen', action = 'set', {d.target(name)} }})")
+        time.sleep(1)
+        if opened == "second":
+            d.canvas("open DP-2")
+            d.focus(name)
+        d.cursor((m["x"] + m["width"] // 2, m["y"] + m["height"] // 2))
+        d.input("rel", 2, 2, "sleep", 200)
+        game.ask("confine")
+        reached = edges()
+        check(f"[canvas opened {opened}] a game beside a canvas keeps the pointer on its screen", confined(reached) and d.focused() == name, (reached, d.focused()))
+        d.focus("right")
+        time.sleep(.5)
+        for _ in range(4):
+            d.input("rel", -5, 0, "sleep", 100)
+        check(f"[canvas opened {opened}] moving the mouse doesn't bring focus back to it", d.focused() == "right", d.focused())
+        reached = edges()
+        check(f"[canvas opened {opened}] focusing another window frees the pointer", not confined(reached), reached)
+        d.focus(name)
+        d.cursor((m["x"] + m["width"] // 2, m["y"] + m["height"] // 2))
+        d.input("rel", 2, 2, "sleep", 300)
+        reached = edges()
+        check(f"[canvas opened {opened}] going back keeps it there again", confined(reached) and d.focused() == name, (reached, d.focused()))
+        game.ask("free")
+        reached = edges()
+        check(f"[canvas opened {opened}] and lets it go", not confined(reached), reached)
+        d.close(name)
+        d.canvas("off DP-2") # with two open, the other one puts your settings back
+        d.canvas("off all")
+        now = {k: d.query(f"getoption {k}")["int"] for k in ("input:follow_mouse", "input:float_switch_override_focus")}
+        check(f"[canvas opened {opened}] your focus settings are back after it", set(now.values()) == {1}, now)
     check("still running", d.alive())
     mouse.stdin.close()
 finish()

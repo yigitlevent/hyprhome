@@ -3,6 +3,7 @@
 // after every move. It reads commands on stdin:
 //
 //   capture   capture the mouse
+//   confine   only keep the pointer inside the window, like a strategy game
 //   free      let it go
 //
 // It prints "moved X Y" with the sum of the raw movement it got while it had
@@ -22,7 +23,7 @@
 static Display* d;
 static Window   w;
 static Cursor   shown, hidden;
-static int      captured = 0, focused = 0, width = 600, height = 400;
+static int      captured = 0, confined = 0, focused = 0, width = 600, height = 400;
 
 static void grab(void) {
     XGrabPointer(d, w, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, w, None, CurrentTime);
@@ -37,7 +38,7 @@ static void capture(void) {
 }
 
 static void release(void) {
-    captured = 0;
+    captured = confined = 0;
     XUngrabPointer(d, CurrentTime);
     XDefineCursor(d, w, shown);
     XFlush(d);
@@ -98,8 +99,10 @@ int main(int argc, char** argv) {
             else if ((e.type == FocusIn || e.type == FocusOut) && e.xfocus.detail != NotifyInferior && e.xfocus.mode != NotifyGrab && e.xfocus.mode != NotifyUngrab) {
                 focused = e.type == FocusIn;
                 printf("focus %s\n", focused ? "in" : "out");
-                if (captured && focused)
+                if ((captured || confined) && focused)
                     grab();
+                else if (confined)
+                    XUngrabPointer(d, CurrentTime);
             } else if (e.type == MotionNotify && captured && focused && moved) {
                 moved = 0; // the warp makes such an event too
                 XWarpPointer(d, None, w, 0, 0, 0, 0, width / 2, height / 2);
@@ -131,7 +134,10 @@ int main(int argc, char** argv) {
             input                  = n > 0;
             if (strstr(line, "capture"))
                 capture();
-            else if (strstr(line, "free"))
+            else if (strstr(line, "confine")) {
+                confined = 1;
+                grab();
+            } else if (strstr(line, "free"))
                 release();
         }
     }

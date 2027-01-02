@@ -291,7 +291,7 @@ bool canvasPointerMoved() {
     if (canvasCaptor())
         return false;
     canvasCaptureEnded();
-    if (canvasKeepPointerOnFullscreen()) {
+    if (canvasKeepPointerConfined() || canvasKeepPointerOnFullscreen()) {
         g_lastHovered = getOverviewWindowToShow(Desktop::focusState()->window()); // it is on that one
         return true;
     }

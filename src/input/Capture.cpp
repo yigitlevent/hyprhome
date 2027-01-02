@@ -63,6 +63,20 @@ std::optional<Vector2D> canvasLockPosition(void* constraintPtr) {
     return canvasNeedsMouse() ? g_pInputManager->getMouseCoordsInternal() : capturePoint(WINDOW);
 }
 
+// A window the canvas doesn't draw, like a fullscreen game on a screen of its
+// own, may keep the pointer to itself. Hyprland puts the pointer back after we
+// have seen the movement, which is too late: for a moment it is over a canvas or
+// another window, and that would get it. So it is put back here, first.
+bool canvasKeepPointerConfined() {
+    if (canvases().empty() || sessionLocked() || canvasNeedsMouse())
+        return false;
+    const auto SURFACE = Desktop::View::CWLSurface::fromResource(g_pSeatManager->m_state.pointerFocus.lock());
+    const auto OWNER   = SURFACE && SURFACE->view() ? Desktop::View::CWindow::fromView(SURFACE->view()) : nullptr;
+    if (!OWNER || shouldShowOverviewWindow(OWNER))
+        return false;
+    return g_pInputManager->pointerConstraints().apply(Time::millis(Time::steadyNow()), g_pInputManager->getMouseCoordsInternal());
+}
+
 void canvasTakeMouse() {
     if (!g_pInputManager->isLocked())
         return;
