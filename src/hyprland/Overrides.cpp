@@ -257,6 +257,7 @@ void CCanvas::applyInputConfigOverrides() {
     previousWarpOnToggleSpecial        = Hyprhome::Config::getValue<int>("cursor:warp_on_toggle_special");
     previousWarpBackAfterNonMouseInput = Hyprhome::Config::getValue<int>("cursor:warp_back_after_non_mouse_input");
     previousFollowMouse                = Hyprhome::Config::getValue<int>("input:follow_mouse");
+    previousFloatSwitch                = Hyprhome::Config::getValue<int>("input:float_switch_override_focus");
     g_userFollowMouse                  = previousFollowMouse;
     inputConfigOverridden              = true;
 
@@ -265,6 +266,10 @@ void CCanvas::applyInputConfigOverrides() {
     Hyprhome::Config::setValue("cursor:warp_on_toggle_special", 0);
     Hyprhome::Config::setValue("cursor:warp_back_after_non_mouse_input", 0);
     Hyprhome::Config::setValue("input:follow_mouse", 0);
+    // With follow_mouse off this one still gives a floating window the focus at
+    // every movement over it, so focus moved by keyboard could not leave a game.
+    if (previousFollowMouse == 1)
+        Hyprhome::Config::setValue("input:float_switch_override_focus", 0);
 }
 
 void CCanvas::restoreInputConfigOverrides() {
@@ -276,6 +281,7 @@ void CCanvas::restoreInputConfigOverrides() {
     Hyprhome::Config::setValue("cursor:warp_on_toggle_special", previousWarpOnToggleSpecial);
     Hyprhome::Config::setValue("cursor:warp_back_after_non_mouse_input", previousWarpBackAfterNonMouseInput);
     Hyprhome::Config::setValue("input:follow_mouse", previousFollowMouse);
+    Hyprhome::Config::setValue("input:float_switch_override_focus", previousFloatSwitch);
 
     inputConfigOverridden = false;
 }

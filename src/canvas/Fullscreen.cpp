@@ -237,31 +237,38 @@ static void canvasFullscreenCheck(void*) {
 // The canvas turns Hyprland's focus-follows-mouse off (it focuses on its own
 // terms). A screen whose canvas stepped aside for a fullscreen window gets it
 // back, as your follow_mouse setting says: the pointer moving onto it focuses
-// that window.
-static void canvasFollowMouseOntoFullscreen() {
+// that window. Only coming onto it does, so focus moved by keyboard stays put.
+// True: the pointer is on such a screen.
+static PHLWINDOWREF g_lastHovered;
+
+static bool canvasFollowMouseOntoFullscreen() {
     if (g_canvasFullscreen.empty() || g_userFollowMouse != 1 || canvases().empty())
-        return;
+        return false;
     const auto POS = g_pInputManager->getMouseCoordsInternal();
     for (const auto& entry : g_canvasFullscreen) {
         const auto WINDOW  = entry.window.lock();
         const auto MONITOR = entry.monitor.lock();
-        if (validMapped(WINDOW) && MONITOR && MONITOR->logicalBox().containsPoint(POS) && Desktop::focusState()->window() != WINDOW) {
-            Desktop::focusState()->fullWindowFocus(WINDOW, Desktop::FOCUS_REASON_FFM);
-            return;
+        if (!validMapped(WINDOW) || !MONITOR || !MONITOR->logicalBox().containsPoint(POS))
+            continue;
+        if (g_lastHovered.lock() != WINDOW) {
+            g_lastHovered = WINDOW;
+            if (Desktop::focusState()->window() != WINDOW)
+                Desktop::focusState()->fullWindowFocus(WINDOW, Desktop::FOCUS_REASON_FFM);
         }
+        return true;
     }
+    return false;
 }
 
 // The same for a screen that has no canvas while another one does. Only when
 // the pointer comes onto a window, so focus moved by keyboard stays put.
 static void canvasFollowMouseBesideCanvas() {
-    static PHLWINDOWREF lastHovered;
     if (canvases().empty() || g_userFollowMouse != 1)
         return;
     const auto POS     = g_pInputManager->getMouseCoordsInternal();
     const auto MONITOR = State::monitorState()->query().vec(POS).run();
     if (!MONITOR || canvasForMonitor(MONITOR) || canvasSteppedAside(MONITOR) || g_layoutManager->dragController()->target()) {
-        lastHovered.reset();
+        g_lastHovered.reset();
         return;
     }
     // Not a window under a panel or menu, nor while one holds the keyboard.
@@ -272,9 +279,9 @@ static void canvasFollowMouseBesideCanvas() {
         HIT.layerSurfaceAt(POS, &MONITOR->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY], &local, &layer) ||
         HIT.layerSurfaceAt(POS, &MONITOR->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_TOP], &local, &layer);
     const auto WINDOW = COVERED ? nullptr : HIT.windowAt(POS, Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS | Desktop::View::ALLOW_FLOATING);
-    if (!validMapped(WINDOW) || lastHovered.lock() == WINDOW)
+    if (!validMapped(WINDOW) || g_lastHovered.lock() == WINDOW)
         return;
-    lastHovered = WINDOW;
+    g_lastHovered = WINDOW;
     if (Desktop::focusState()->window() != WINDOW)
         Desktop::focusState()->fullWindowFocus(WINDOW, Desktop::FOCUS_REASON_FFM);
 }
@@ -284,10 +291,12 @@ bool canvasPointerMoved() {
     if (canvasCaptor())
         return false;
     canvasCaptureEnded();
-    if (canvasKeepPointerOnFullscreen())
+    if (canvasKeepPointerOnFullscreen()) {
+        g_lastHovered = getOverviewWindowToShow(Desktop::focusState()->window()); // it is on that one
         return true;
-    canvasFollowMouseOntoFullscreen();
-    canvasFollowMouseBesideCanvas();
+    }
+    if (!canvasFollowMouseOntoFullscreen())
+        canvasFollowMouseBesideCanvas();
     return false;
 }
 

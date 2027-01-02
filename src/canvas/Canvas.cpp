@@ -249,6 +249,7 @@ void CCanvas::transferSharedStateOwnership() {
     successor->previousWarpOnToggleSpecial        = previousWarpOnToggleSpecial;
     successor->previousWarpBackAfterNonMouseInput = previousWarpBackAfterNonMouseInput;
     successor->previousFollowMouse                = previousFollowMouse;
+    successor->previousFloatSwitch                = previousFloatSwitch;
     successor->inputConfigOverridden              = inputConfigOverridden;
     inputConfigOverridden                         = false;
 

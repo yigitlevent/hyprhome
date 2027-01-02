@@ -303,6 +303,7 @@ class CCanvas : public IOverview {
     int                 previousWarpOnToggleSpecial        = 0;
     int                 previousWarpBackAfterNonMouseInput = 0;
     int                 previousFollowMouse                = 0;
+    int                 previousFloatSwitch                = 0;
 
     std::vector<SP<SWorkspaceImage>>              images;
     std::vector<PHLWINDOWREF>                     pinnedFloatingWindows;
